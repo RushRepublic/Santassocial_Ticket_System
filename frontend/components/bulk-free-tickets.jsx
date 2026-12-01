@@ -114,6 +114,8 @@ export function BulkFreeTickets({ active }) {
   const [refresh, setRefresh] = useState(0);
   const dialog = useRef(null);
   const input = useRef(null);
+  const resultHeading = useRef(null);
+  const focusResult = useRef(false);
   const submitting = useRef(false);
   const approvedCount = preview
     ? preview.summary.valid - (includeWarnings ? 0 : preview.summary.warnings)
@@ -137,6 +139,10 @@ export function BulkFreeTickets({ active }) {
 
   useEffect(() => {
     if (!active || !resultId) return;
+    if (focusResult.current) {
+      focusResult.current = false;
+      resultHeading.current?.focus();
+    }
     const controller = new AbortController();
     let timer;
     let historyUpdated = false;
@@ -166,6 +172,7 @@ export function BulkFreeTickets({ active }) {
   }, [active, resultId, refresh, historyPage, loadHistory]);
 
   function openImport(id) {
+    focusResult.current = true;
     if (resultId !== id) setResult(null);
     setResultError("");
     setResultId(id);
@@ -276,18 +283,21 @@ export function BulkFreeTickets({ active }) {
     <div className="bulk-free">
       <section className="admin-card" aria-labelledby="bulk-upload-title">
         <h2 id="bulk-upload-title">Upload Customer CSV</h2>
-        <p>
-          Upload a CSV file containing customer names, mobile numbers, adult
-          counts, child counts, and event dates.
+        <p className="bulk-free-muted">
+          Upload a CSV with customer names, mobile numbers, adult and child
+          counts, and event dates. You can review the rows before generating tickets.
         </p>
-        <div className="bulk-free-actions">
+        <div className="bulk-free-upload">
           <div className="bulk-free-file">
-            <label htmlFor="bulk-customer-csv">Choose CSV File</label>
+            <label className="sr-only" htmlFor="bulk-customer-csv">
+              Choose CSV File
+            </label>
             <input
               id="bulk-customer-csv"
               ref={input}
               type="file"
               accept=".csv,text/csv"
+              aria-describedby={history ? "bulk-csv-limits" : undefined}
               disabled={!history || Boolean(busy)}
               onChange={(event) => review(event.target.files?.[0])}
             />
@@ -303,7 +313,7 @@ export function BulkFreeTickets({ active }) {
           </button>
         </div>
         {history && (
-          <p className="bulk-free-muted">
+          <p className="bulk-free-muted" id="bulk-csv-limits">
             Up to {history.limits.maxRows} rows and{" "}
             {Math.floor(history.limits.maxBytes / 1024)} KB per file.
           </p>
@@ -408,7 +418,9 @@ export function BulkFreeTickets({ active }) {
       {resultId && (
         <section className="admin-card" aria-labelledby="bulk-result-title">
           <div className="bulk-free-actions bulk-free-heading">
-            <h2 id="bulk-result-title">Import results</h2>
+            <h2 id="bulk-result-title" ref={resultHeading} tabIndex={-1}>
+              Import results
+            </h2>
             {result && (
               <a
                 className="button outline small"
@@ -422,7 +434,7 @@ export function BulkFreeTickets({ active }) {
             <>
               <Notice>{resultError}</Notice>
               <button
-                className="button outline small"
+                className="button outline small bulk-free-retry"
                 type="button"
                 onClick={() => openImport(resultId)}
               >
@@ -517,7 +529,7 @@ export function BulkFreeTickets({ active }) {
             <Notice>{historyError}</Notice>
             <button
               type="button"
-              className="button outline small"
+              className="button outline small bulk-free-retry"
               onClick={() => loadHistory(historyPage)}
             >
               Retry
@@ -527,7 +539,7 @@ export function BulkFreeTickets({ active }) {
         {!history && !historyError && <Loading />}
         {history &&
           (history.imports.length === 0 ? (
-            <p>No imports yet.</p>
+            <p className="bulk-free-empty">No imports yet.</p>
           ) : (
             <>
               <BulkTable

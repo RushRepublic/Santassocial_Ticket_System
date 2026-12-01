@@ -38,6 +38,36 @@ try {
   await expect(bulk).toHaveAttribute("aria-selected", "true");
   const upload = page.getByLabel("Choose CSV File");
   await expect(upload).toBeEnabled();
+  const uploadCard = page.getByRole("region", { name: "Upload Customer CSV" });
+  const history = page.getByRole("region", { name: "Import history" });
+  const sampleButton = page.getByRole("button", { name: "Download Sample CSV" });
+  await expect(upload).toHaveAccessibleDescription(/Up to .* rows/);
+  await expect(history.getByText("No imports yet.")).toBeVisible();
+  for (const width of [320, 390, 768, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect((await single.boundingBox()).width).toBe((await bulk.boundingBox()).width);
+    const [heading, card, historyCard, inputBox, sampleBox] = await Promise.all([
+      page
+        .getByRole("heading", { name: "Free Tickets", exact: true })
+        .boundingBox(),
+      uploadCard.boundingBox(),
+      history.boundingBox(),
+      upload.boundingBox(),
+      sampleButton.boundingBox(),
+    ]);
+    expect(card.x).toBe(heading.x);
+    expect(historyCard.x).toBe(card.x);
+    expect(historyCard.width).toBe(card.width);
+    expect(inputBox.height).toBeGreaterThanOrEqual(44);
+    if (width <= 390) {
+      expect(sampleBox.y).toBeGreaterThanOrEqual(inputBox.y + inputBox.height);
+      expect(sampleBox.width).toBe(inputBox.width);
+    } else {
+      const sampleCenter = sampleBox.y + sampleBox.height / 2;
+      const inputCenter = inputBox.y + inputBox.height / 2;
+      expect(Math.abs(sampleCenter - inputCenter)).toBeLessThan(2);
+    }
+  }
   const sampleDownload = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download Sample CSV" }).click();
   expect(await readFile(await (await sampleDownload).path(), "utf8")).toMatch(
@@ -78,7 +108,7 @@ try {
     "Invalid Guest",
   );
 
-  for (const width of [320, 390, 768, 1440]) {
+  for (const width of [320, 390, 768, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 844 });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -116,6 +146,9 @@ try {
   await page
     .getByRole("button", { name: "View results for bulk-qa.csv" })
     .click();
+  await expect(
+    page.getByRole("heading", { name: "Import results" }),
+  ).toBeFocused();
   const results = page.getByRole("region", {
     name: "Ticket generation results",
   });

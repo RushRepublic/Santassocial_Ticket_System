@@ -31,8 +31,8 @@ export function FreeTickets() {
     if (focus) tabs.current[index]?.focus();
   }
   return (
-    <>
-      <div className="free-tickets">
+    <div className="free-tickets">
+      <header className="free-ticket-header">
         <div className="admin-page-heading"><h1>Free Tickets</h1></div>
         <div className="date-filter free-ticket-tabs" role="tablist" aria-label="Free ticket mode">
           {["Single Free Ticket", "Bulk Free Tickets"].map((label, index) => (
@@ -59,14 +59,14 @@ export function FreeTickets() {
             </button>
           ))}
         </div>
-      </div>
+      </header>
       <div id="free-ticket-panel-0" role="tabpanel" aria-labelledby="free-ticket-tab-0" hidden={bulk}>
         <SingleFreeTicket />
       </div>
       <div id="free-ticket-panel-1" role="tabpanel" aria-labelledby="free-ticket-tab-1" hidden={!bulk}>
         {bulkOpened && <BulkFreeTickets active={bulk} />}
       </div>
-    </>
+    </div>
   );
 }
 
