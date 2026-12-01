@@ -163,3 +163,52 @@ DEMO_SENT historical notifications are not automatically resent.
 The application does not import account keys or trigger real WhatsApp sends
 in automated tests. Production account delivery must be checked after the owner
 activates WHATSAPP_MODE. No database migration or customer record rewrite is needed.
+
+## Bulk Free Tickets
+
+The Mathu-only Bulk Free Tickets tab previews UTF-8 CSVs without retaining the
+file or issuing tickets. Defaults are 64 KiB, 100 customer rows and 160 characters
+per input field. The three optional `BULK_FREE_MAX_*` settings in `.env.example`
+adjust these limits within the supported bounds. A single ticket still follows
+its existing flow.
+
+Mathu must confirm that every selected recipient has authorized WhatsApp
+delivery. Exact duplicates within one CSV are skipped. Matching existing
+bookings are skipped by default and can be included after review. The same
+normalized list of rows in the same order returns its existing import even if
+renamed. To fix invalid rows or retry generation failures, upload the corrected
+rows as a separate CSV and review any duplicate warnings.
+
+The database retains the structured import history and per-row outcome in
+`bulk_free_imports` and `bulk_free_rows`. Access is restricted to Mathu. The
+source CSV file is never stored, and exported results do not contain ticket
+bearers. The approved English Utility template `santa_social_bulk_free_ticket`
+uses six body variables in order: name, booking reference, selected event date,
+adults, children under five, and the full secure Group QR Ticket URL.
+
+Tickets enter a durable generation queue, which resumes after a restart.
+WhatsApp messages are paced separately. An explicit AskEVA throttling rejection
+retries with exponential delays, with up to five attempts. A definitive failed
+send may be requeued by Mathu. A timeout, ambiguous response, or interrupted
+send becomes **Delivery unconfirmed** and must be reconciled in AskEVA Reports
+before contacting the recipient. Provider acceptance is tracked separately
+from delivery, which the app has no verified callback for.
+
+### Production activation when authorized
+
+1. Prepare the tested revision in the VPS checkout through the existing release
+   workflow and run `npm ci` as the site account. Keep the current payment, OTP
+   and notification configuration.
+2. From the deployed repository root, using the site account and the same
+   Node.js and MySQL environment as the app, run
+   `node backend/src/setup.js bulk-free-tickets`. This applies
+   `backend/migrations/004_bulk_free_tickets.sql` and creates its indexes, without
+   running legacy booking backfills or seeding users. Do not run it against a
+   production database without approval.
+3. Run `npm run build` for the release and restart the existing
+   application using the usual VPS procedure. Check `/api/health` and sign in as
+   Mathu to confirm the Bulk Free Tickets tab loads.
+4. Verify `WHATSAPP_MODE=live`, the existing built-in AskEVA adapter
+   (`ASKEVA_ADAPTER_MODULE` unset), and the approved English template on the
+   configured AskEVA account. No new live credential or template setting is
+   required. Use authorized test contacts for any live acceptance check.

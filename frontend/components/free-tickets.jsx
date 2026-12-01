@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Minus, Plus, Ticket, Users } from "lucide-react";
 import { api, eventDate, eventMonthYear, money, post } from "@/lib/api";
 import { Loading, Notice, VenueLocation } from "./common";
+import { BulkFreeTickets } from "./bulk-free-tickets";
 
 const endpoint = "/admin/free-tickets";
 const categories = [
@@ -13,6 +14,63 @@ const categories = [
 ];
 
 export function FreeTickets() {
+  const [bulk, setBulk] = useState(false);
+  const [bulkOpened, setBulkOpened] = useState(false);
+  const tabs = useRef([]);
+  useEffect(() => {
+    if (window.location.hash === "#bulk-free-tickets") {
+      setBulk(true);
+      setBulkOpened(true);
+    }
+  }, []);
+  function selectTab(index, focus = false) {
+    const isBulk = index === 1;
+    setBulk(isBulk);
+    if (isBulk) setBulkOpened(true);
+    window.history.replaceState(null, "", isBulk ? "#bulk-free-tickets" : window.location.pathname);
+    if (focus) tabs.current[index]?.focus();
+  }
+  return (
+    <>
+      <div className="free-tickets">
+        <div className="admin-page-heading"><h1>Free Tickets</h1></div>
+        <div className="date-filter free-ticket-tabs" role="tablist" aria-label="Free ticket mode">
+          {["Single Free Ticket", "Bulk Free Tickets"].map((label, index) => (
+            <button
+              key={label}
+              type="button"
+              id={`free-ticket-tab-${index}`}
+              ref={(element) => { tabs.current[index] = element; }}
+              role="tab"
+              aria-controls={`free-ticket-panel-${index}`}
+              aria-selected={Number(bulk) === index}
+              tabIndex={Number(bulk) === index ? 0 : -1}
+              className={Number(bulk) === index ? "active" : ""}
+              onClick={() => selectTab(index)}
+              onKeyDown={(event) => {
+                const next = { ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1 }[event.key];
+                if (next !== undefined) {
+                  event.preventDefault();
+                  selectTab(next, true);
+                }
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div id="free-ticket-panel-0" role="tabpanel" aria-labelledby="free-ticket-tab-0" hidden={bulk}>
+        <SingleFreeTicket />
+      </div>
+      <div id="free-ticket-panel-1" role="tabpanel" aria-labelledby="free-ticket-tab-1" hidden={!bulk}>
+        {bulkOpened && <BulkFreeTickets active={bulk} />}
+      </div>
+    </>
+  );
+}
+
+function SingleFreeTicket() {
   const router = useRouter();
   const [settings, setSettings] = useState(null);
   const [form, setForm] = useState({
@@ -83,9 +141,6 @@ export function FreeTickets() {
 
   return (
     <div className="free-tickets">
-      <div className="admin-page-heading">
-        <h1>Free Tickets</h1>
-      </div>
       {!settings ? (
         error ? (
           <>

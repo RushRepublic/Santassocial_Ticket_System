@@ -1,4 +1,5 @@
 import Razorpay from "razorpay";
+import { bulkFreeNotificationType } from "../../config/bulk-free-tickets.js";
 import nodemailer from "nodemailer";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
@@ -115,8 +116,8 @@ async function isObsoleteCashNotification(db, booking, job) {
 
 export async function dispatchNotifications(db, provider) {
   const jobs = await db.all(
-    "SELECT * FROM notification_logs WHERE status IN ('QUEUED','RETRY') AND sentAt IS NULL AND nextAttemptAt <= ? AND attempts < 5 LIMIT 20",
-    [now()],
+    "SELECT * FROM notification_logs WHERE type <> ? AND status IN ('QUEUED','RETRY') AND sentAt IS NULL AND nextAttemptAt <= ? AND attempts < 5 LIMIT 20",
+    [bulkFreeNotificationType, now()],
   );
   for (const job of jobs) {
     // Claim using the existing retry timestamp: the API worker and cron can

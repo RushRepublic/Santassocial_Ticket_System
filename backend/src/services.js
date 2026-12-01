@@ -1,5 +1,6 @@
 import { randomUUID, randomBytes } from "node:crypto";
 import { EVENT_DATES } from "../../config/event-dates.js";
+import { bulkFreeNotificationType } from "../../config/bulk-free-tickets.js";
 import {
   paymentDemo, production, config, usesAskevaConfirmedTicketTemplate,
 } from "./config.js";
@@ -131,12 +132,12 @@ export async function getBooking(db, id) {
 }
 export const complimentaryIssueAction = "COMPLIMENTARY_TICKET_ISSUED";
 
-export function createComplimentaryBooking(db, { mobile, ...input }, key, issuerId) {
-  return createBooking(db, input, mobile, key, { savedAmount: 0, issuerId });
+export function createComplimentaryBooking(db, { mobile, ...input }, key, issuerId, { bulk = false } = {}) {
+  return createBooking(db, input, mobile, key, { savedAmount: 0, issuerId, bulk });
 }
 
 export async function createBooking(
-  db, input, mobile, key, { savedAmount, issuerId, publicCashDefault, leadAttribution } = {},
+  db, input, mobile, key, { savedAmount, issuerId, publicCashDefault, leadAttribution, bulk = false } = {},
 ) {
   if (!issuerId) assertBookableDate(input.eventDate);
   const fingerprint = hash(
@@ -233,6 +234,7 @@ export async function createBooking(
     if (amount === 0) {
       await activate(tx, b, "FREE", { notify: !issuerId });
       if (issuerId) await audit(tx, issuerId, complimentaryIssueAction, id);
+      if (issuerId && bulk) await notification(tx, b, bulkFreeNotificationType);
     } else if (input.method === "CASH")
       await notification(tx, b, "CASH_PENDING");
     return getBooking(tx, id);

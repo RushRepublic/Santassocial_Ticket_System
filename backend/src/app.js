@@ -2,6 +2,14 @@ import { receiptTickets } from "./individual-tickets.js";
 import { EVENT_DATES } from "../../config/event-dates.js";
 import { resolveLeadAttribution } from "../../config/lead-attribution.js";
 import { discoveryResponseLabel } from "../../config/discovery-sources.js";
+import { BULK_FREE_HEADERS, bulkCsvCell, bulkFreeNotificationType } from "../../config/bulk-free-tickets.js";
+import { bulkFreeLimits, parseBulkFreeCsv } from "./bulk-free-csv.js";
+import { bulkDeliveryAvailable } from "./bulk-free-delivery.js";
+import {
+  bulkFreeImportHistory, bulkFreeImportResult, enqueueBulkFreeTickets, missingBulkTables,
+  previewBulkFreeTickets, retryBulkFreeNotification,
+} from "./bulk-free-tickets.js";
+import { freeTicketIssuerEmail, freeTicketSchema, guestNameSchema, guestQuantitySchema, mobileSchema } from "./free-ticket-schema.js";
 import express from "express";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
@@ -57,30 +65,24 @@ import {
   audit,
 } from "./services.js";
 import { getMessaging, razorpay } from "./providers.js";
-const mobileSchema = z
-  .string()
-  .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number.");
 const bookingSchema = z.object({
-  name: z.string().trim().min(2).max(120),
+  name: guestNameSchema,
   email: z
     .union([z.email().max(190), z.literal("")])
     .optional()
     .default(""),
   eventDate: z.enum(EVENT_DATES),
-  adults: z.number().int().min(0).max(100),
-  kids: z.number().int().min(0).max(100),
+  adults: guestQuantitySchema,
+  kids: guestQuantitySchema,
   method: z.enum(["RAZORPAY", "CASH"]),
   discoverySource: z.enum(
     ["instagram", "word_of_mouth", "google", "previous_visitor"],
     { error: "Please select how you heard about Santa Social." },
   ),
 });
-const freeTicketIssuerEmail = "mathu.y@thinkcodesoft.com";
-const freeTicketSchema = bookingSchema
-  .pick({ name: true, adults: true, kids: true })
-  .extend({ mobile: mobileSchema, eventDate: z.iso.date() });
 const requestKey = (req) =>
   z.string().min(16).max(100).parse(req.get("Idempotency-Key"));
+const bulkRoute = "/api/admin/free-tickets/bulk";
 
 function bookingAttribution(booking) {
   if (!["RAZORPAY", "CASH"].includes(booking.method)) return null;
@@ -123,6 +125,7 @@ export function createApp(
       res.once("finish", () => {
         if (
           req.method === "POST" &&
+          req.route?.path !== `${bulkRoute}/preview` &&
           res.statusCode >= 200 &&
           (res.statusCode < 300 ||
             (req.originalUrl.startsWith("/api/payments/razorpay/return?") &&
@@ -789,6 +792,56 @@ export function createApp(
     if (!hasBookingQr(booking)) fail(409, "This ticket is no longer active.");
     res.status(201).json({ id: booking.id, qrToken: qrToken(booking) });
   });
+  const bulkUpload = express.raw({ type: "text/csv", limit: bulkFreeLimits.maxBytes });
+  function readBulkCsv(req) {
+    let fileName;
+    try {
+      fileName = decodeURIComponent(req.get("X-CSV-Filename") ?? "");
+    } catch {
+      fail(400, "Invalid CSV file name.");
+    }
+    if (!req.is("text/csv")) fail(415, "Upload a UTF-8 CSV file.");
+    return { fileName, rows: parseBulkFreeCsv(req.body, fileName) };
+  }
+  app.get(bulkRoute, requireFreeTicketIssuer, async (req, res) => {
+    const page = z.coerce.number().int().min(1).max(1000000).parse(req.query.page ?? 1);
+    res.json({ ...await bulkFreeImportHistory(db, page), limits: bulkFreeLimits });
+  });
+  app.post(`${bulkRoute}/preview`, requireFreeTicketIssuer, bulkUpload, async (req, res) => {
+    res.json(await previewBulkFreeTickets(db, readBulkCsv(req).rows));
+  });
+  app.post(bulkRoute, requireFreeTicketIssuer, bulkUpload, async (req, res) => {
+    if (req.get("X-WhatsApp-Authorized") !== "true")
+      fail(400, "Confirm that every recipient selected for generation has authorized WhatsApp ticket messages.");
+    if (!bulkDeliveryAvailable())
+      fail(503, "Bulk WhatsApp delivery requires the built-in AskEVA adapter.");
+    const { rows, fileName } = readBulkCsv(req);
+    const review = z.string().regex(/^[a-f0-9]{64}$/).parse(req.get("X-Bulk-Review"));
+    const result = await enqueueBulkFreeTickets(db, rows, {
+      fileName, review, issuerId: req.staffIdentity.userId,
+      allowDuplicates: req.get("X-Allow-Likely-Duplicates") === "true",
+    });
+    res.status(result.reused ? 200 : 202).json(result);
+  });
+  app.get(`${bulkRoute}/:id`, requireFreeTicketIssuer, async (req, res) => {
+    const result = await bulkFreeImportResult(db, z.uuid().parse(param(req)));
+    if (req.query.format === "csv") {
+      const headers = [...BULK_FREE_HEADERS, "Booking Reference", "Ticket Generation Status", "WhatsApp Status", "Error Description"];
+      const records = result.rows.map((row) => [
+        row.name, row.mobile, row.adults, row.kids, row.eventDate, row.reference,
+        row.status, row.whatsappLabel, [row.errorDescription, row.whatsappError].filter(Boolean).join(" "),
+      ]);
+      return res.type("text/csv").attachment("santa-social-bulk-free-tickets.csv")
+        .send([headers, ...records].map((row) => row.map(bulkCsvCell).join(",")).join("\r\n"));
+    }
+    res.json(result);
+  });
+  app.post(`${bulkRoute}/:id/rows/:row/retry`, requireFreeTicketIssuer, async (req, res) => {
+    res.json(await retryBulkFreeNotification(
+      db, z.uuid().parse(param(req)), z.coerce.number().int().positive().parse(param(req, "row")),
+      req.staffIdentity.userId,
+    ));
+  });
   const overviewAccess = auth(["ADMIN", "CASHIER"]);
   app.post("/api/admin/bookings/:id/approve", staff, async (req, res) =>
     res.json(
@@ -842,8 +895,8 @@ export function createApp(
   );
   app.post("/api/admin/bookings/:id/notify", staff, async (req, res) => {
     const retry = await db.run(
-      "UPDATE notification_logs SET status = 'QUEUED', attempts = 0, nextAttemptAt = ? WHERE bookingId = ? AND status = 'FAILED' AND sentAt IS NULL",
-      [now(), param(req)],
+      "UPDATE notification_logs SET status = 'QUEUED', attempts = 0, nextAttemptAt = ? WHERE bookingId = ? AND type <> ? AND status = 'FAILED' AND sentAt IS NULL",
+      [now(), param(req), bulkFreeNotificationType],
     );
     if (retry.changes)
       await audit(db, req.identity.userId, "RESEND_NOTIFICATION", param(req));
@@ -1237,6 +1290,12 @@ export function createApp(
     res.status(404).json({ error: "API endpoint not found." }),
   );
   app.use((error, req, res, _next) => {
+    if (req.path.startsWith(bulkRoute)) {
+      if (error.type === "entity.too.large")
+        return res.status(413).json({ error: "This CSV exceeds the upload size limit." });
+      if (missingBulkTables(error))
+        return res.status(503).json({ error: "Bulk Free Tickets requires the database migration." });
+    }
     if (error instanceof z.ZodError)
       return res.status(400).json({
         error: error.issues

@@ -4,7 +4,8 @@ import { dispatchNotifications } from "./providers.js";
 // running application. Durable queued rows survive restarts and failed sends.
 export function startNotificationWorker(
   db,
-  { dispatch = dispatchNotifications, intervalMs = 15000 } = {},
+  { dispatch = dispatchNotifications, intervalMs = 15000,
+    failureMessage = "WhatsApp notification worker will retry queued messages." } = {},
 ) {
   let stopped = false;
   let running;
@@ -13,9 +14,7 @@ export function startNotificationWorker(
     running = Promise.resolve()
       .then(() => dispatch(db))
       .catch(() => {
-        console.error(
-          "WhatsApp notification worker will retry queued messages.",
-        );
+          console.error(failureMessage);
       })
       .finally(() => {
         running = undefined;

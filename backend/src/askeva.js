@@ -5,6 +5,7 @@ import { askevaConfirmedTicketTemplate } from "./config.js";
 // token query parameter is a credential. No redirects or automatic OTP retries.
 const endpoint = "https://backend.askeva.io/v1/message/send-message";
 const legacyTicketTemplate = "santa_social_ticket";
+const bulkFreeTemplate = "santa_social_bulk_free_ticket";
 const text = (value) => ({ type: "text", text: String(value) });
 const body = (values) => ({ type: "body", parameters: values.map(text) });
 const deliveryError = () =>
@@ -29,7 +30,7 @@ export function createAskevaMessaging({
   )
     throw Error("Invalid AskEVA template name or language.");
 
-  async function send(mobile, name, components) {
+  async function send(mobile, name, components, { bulk = false, languageCode = language } = {}) {
     if (!/^[6-9]\d{9}$/.test(mobile))
       throw Error("Invalid WhatsApp recipient.");
     const url = new URL(endpoint);
@@ -45,27 +46,47 @@ export function createAskevaMessaging({
           type: "template",
           template: {
             name,
-            language: { policy: "deterministic", code: language },
+            language: { policy: "deterministic", code: languageCode },
             components,
           },
         }),
       });
       const result = await response.json();
+      const accepted = result.messages?.find(
+        (message) => typeof message.id === "string" && message.id,
+      );
+      if (bulk && !accepted && response.status >= 400 && response.status < 500 &&
+        response.status !== 408 && (result.error || result.code)) {
+        const error = deliveryError();
+        error.bulkSendOutcome = response.status === 429 ? "THROTTLED" : "REJECTED";
+        throw error;
+      }
       // HTTP 200 alone is insufficient: provider errors can be JSON bodies.
-      if (
-        !response.ok ||
-        result.error ||
-        result.code ||
-        !result.messages?.some(
-          (message) => typeof message.id === "string" && message.id,
-        )
-      )
+      if (!response.ok || result.error || result.code || !accepted)
         throw deliveryError();
-      return { messageId: result.messages[0].id };
-    } catch {
+      return { messageId: accepted.id };
+    } catch (error) {
+      if (bulk && error.bulkSendOutcome) throw error;
       // Provider bodies/network exceptions may contain tokens or customer data.
       throw deliveryError();
     }
+  }
+
+  function ticketDetails({ ticketLink, eventDate, name, reference, adults, kids }) {
+    if (!ticketLink) throw Error("No deliverable ticket for this booking update.");
+    const link = new URL(ticketLink);
+    if (link.protocol !== "https:" || !/^#ss_[a-f0-9]{64}$/.test(link.hash))
+      throw Error("A secure HTTPS ticket link is required.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate))
+      throw Error("Invalid event date.");
+    const date = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(new Date(`${eventDate}T00:00:00+05:30`));
+    return [name, reference, date, adults, kids];
   }
 
   return {
@@ -81,14 +102,16 @@ export function createAskevaMessaging({
         },
       ]);
     },
+    async sendBulkFreeTicket(message) {
+      if (message.status !== "FREE" || message.method !== "FREE")
+        throw Error("A free ticket is required.");
+      return send(message.mobile, bulkFreeTemplate, [
+        body([...ticketDetails(message), message.ticketLink]),
+      ], { bulk: true, languageCode: "en" });
+    },
     async sendNotification(message) {
       const {
         mobile,
-        name,
-        reference,
-        eventDate,
-        adults,
-        kids,
         status,
         amount,
         ticketLink,
@@ -100,20 +123,9 @@ export function createAskevaMessaging({
       const freeTicket = type === "TICKET" && status === "FREE";
       const cashReservation = type === "CASH_PENDING" &&
         ["PENDING_CASH", "PAID"].includes(status);
-      if (!(paidConfirmation || freeTicket || cashReservation) || !ticketLink)
+      if (!(paidConfirmation || freeTicket || cashReservation))
         throw Error("No deliverable ticket for this booking update.");
-      const link = new URL(ticketLink);
-      if (link.protocol !== "https:" || !/^#ss_[a-f0-9]{64}$/.test(link.hash))
-        throw Error("A secure HTTPS ticket link is required.");
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate))
-        throw Error("Invalid event date.");
-      const date = new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Asia/Kolkata",
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      }).format(new Date(`${eventDate}T00:00:00+05:30`));
+      const details = ticketDetails(message);
       const money = new Intl.NumberFormat("en-IN", {
         style: "currency",
         currency: "INR",
@@ -130,7 +142,7 @@ export function createAskevaMessaging({
       const template = pendingCashTemplate ||
         (useNewTemplate && !sendConfirmedTemplate ? legacyTicketTemplate : ticketTemplate);
       return send(mobile, template, [
-        body([name, reference, date, adults, kids, payment, ticketLink]),
+        body([...details, payment, ticketLink]),
       ]);
     },
   };

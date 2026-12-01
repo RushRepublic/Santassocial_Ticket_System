@@ -8,6 +8,9 @@ import {
 } from "./config.js";
 import { maintain } from "./maintenance.js";
 import { startNotificationWorker } from "./notification-worker.js";
+import { getMessaging } from "./providers.js";
+import { missingBulkTables, processBulkFreeTickets } from "./bulk-free-tickets.js";
+import { dispatchBulkFreeNotification } from "./bulk-free-delivery.js";
 
 export async function createRuntime() {
   const db = await openDatabase();
@@ -27,6 +30,18 @@ export async function createRuntime() {
   }
   // Live WhatsApp must deliver even when broader maintenance uses cron.
   const notifications = whatsappDemo ? null : startNotificationWorker(db);
+  const bulk = startNotificationWorker(db, {
+    intervalMs: 5000,
+    async dispatch(database) {
+      try {
+        await processBulkFreeTickets(database);
+        await dispatchBulkFreeNotification(database, whatsappDemo ? undefined : getMessaging);
+      } catch (error) {
+        if (!missingBulkTables(error)) throw error;
+      }
+    },
+    failureMessage: "Bulk free ticket worker could not complete this pass. Queued work will resume.",
+  });
   let working = false;
   const timer =
     maintenanceMode === "interval"
@@ -44,10 +59,10 @@ export async function createRuntime() {
       : null;
   return {
     db,
-    notify: () => notifications?.wake(),
+    notify: () => Promise.all([notifications?.wake(), bulk.wake()]),
     async close() {
       clearInterval(timer);
-      await notifications?.close();
+      await Promise.all([notifications?.close(), bulk.close()]);
       while (working) await new Promise((resolve) => setTimeout(resolve, 25));
       await db.close();
     },
