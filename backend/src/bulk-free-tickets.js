@@ -217,7 +217,7 @@ export async function bulkFreeImportHistory(db, page) {
   const [imports, [total]] = await Promise.all([
     db.all(
       `SELECT i.id,i.fileName,i.totalRecords,i.createdAt,
-       (SELECT COUNT(*) FROM bulk_free_rows r WHERE r.importId = i.id AND r.status = 'GENERATED') AS generated,
+       (SELECT COUNT(*) FROM bulk_free_rows r WHERE r.importId = i.id AND r.status = 'GENERATED') AS \`generated\`,
        (SELECT COUNT(*) FROM bulk_free_rows r WHERE r.importId = i.id AND r.status = 'FAILED') AS failed
        FROM bulk_free_imports i ORDER BY i.createdAt DESC,i.id DESC LIMIT ${pageSize} OFFSET ${offset}`,
     ),
