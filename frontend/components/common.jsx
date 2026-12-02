@@ -85,10 +85,13 @@ export function Loading() {
     </div>
   );
 }
+export function statusLabel(value) {
+  return value === "FREE" ? "Complimentary Ticket" : value.replaceAll("_", " ");
+}
 export function Status({ value }) {
   return (
     <span className={`status status-${value.toLowerCase()}`}>
-      {value === "FREE" ? "Free Ticket" : value.replaceAll("_", " ")}
+      {statusLabel(value)}
     </span>
   );
 }

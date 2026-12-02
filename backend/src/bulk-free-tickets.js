@@ -161,7 +161,7 @@ export async function processBulkFreeTickets(db) {
         if (!issuer)
           fail(
             403,
-            "The import issuer no longer has permission to issue free tickets.",
+            "The import issuer no longer has permission to issue complimentary tickets.",
           );
         const data = freeTicketSchema.parse(JSON.parse(row.payload));
         if (!row.allowDuplicate && (await hasMatchingBooking(tx, data)))

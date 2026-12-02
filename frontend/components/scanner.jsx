@@ -16,7 +16,8 @@ import { useStaffSession, notifyStaffLogout } from "@/lib/use-staff-session";
 import { Wordmark, Loading, DemoBanner } from "./common";
 const groupCashSuccess =
   "Cash payment confirmed and the whole group is checked in. No re-entry.";
-const freeGroupSuccess = "Free ticket approved. The whole group is checked in.";
+const freeGroupSuccess =
+  "Complimentary ticket approved. The whole group is checked in.";
 
 export function Scanner({ history = false }) {
   const router = useRouter();
@@ -316,7 +317,7 @@ export function Scanner({ history = false }) {
                   {result.paymentStatus === "DUE"
                     ? "CASH PAYMENT PENDING"
                     : freeGroup
-                      ? "FREE TICKET"
+                      ? "COMPLIMENTARY TICKET"
                       : "PAYMENT VERIFIED"}
                 </div>
                 {!freeGroup && (
@@ -344,7 +345,7 @@ export function Scanner({ history = false }) {
                     {result.method === "CASH"
                       ? "Cash"
                       : result.method === "FREE"
-                        ? "Free admission"
+                        ? "Complimentary Ticket"
                         : "Online payment"}{" "}
                     · {money(result.amount)}
                   </p>
@@ -380,7 +381,7 @@ export function Scanner({ history = false }) {
                   <>
                     <h3>
                       {freeGroup
-                        ? "Valid Free Ticket"
+                        ? "Valid Complimentary Ticket"
                         : groupCashDue
                           ? "Group Ticket"
                           : "Valid Group Ticket"}

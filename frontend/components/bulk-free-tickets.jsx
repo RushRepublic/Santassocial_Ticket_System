@@ -389,7 +389,7 @@ export function BulkFreeTickets({ active }) {
                 disabled={!approvedCount || Boolean(busy)}
                 onClick={confirm}
               >
-                <Upload size={16} aria-hidden="true" /> Generate Bulk Free
+                <Upload size={16} aria-hidden="true" /> Generate Bulk Complimentary
                 Tickets
               </button>
             )}
@@ -608,7 +608,7 @@ export function BulkFreeTickets({ active }) {
         ref={dialog}
         aria-labelledby="bulk-confirm-title"
       >
-        <h2 id="bulk-confirm-title">Generate Free Tickets?</h2>
+        <h2 id="bulk-confirm-title">Generate Complimentary Tickets?</h2>
         <p>
           You are about to generate {approvedCount} complimentary Group QR{" "}
           {approvedCount === 1 ? "Ticket" : "Tickets"}. Each approved row

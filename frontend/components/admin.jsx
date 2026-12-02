@@ -29,7 +29,7 @@ import { staffDestination } from "@/lib/staff";
 import { useStaffSession, notifyStaffLogout } from "@/lib/use-staff-session";
 import { FreeTickets } from "./free-tickets";
 import { EventSettings } from "./event-settings";
-import { Wordmark, Notice, Loading, Status, DemoBanner } from "./common";
+import { Wordmark, Notice, Loading, Status, statusLabel, DemoBanner } from "./common";
 export function StaffLogin() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -183,7 +183,7 @@ export function Admin() {
               aria-current={section === "free-tickets" ? "page" : undefined}
             >
               <Ticket size={19} />
-              Free Tickets
+              Complimentary Tickets
             </Link>
           )}
           {canManageEventSettings && (
@@ -249,7 +249,7 @@ export function Admin() {
             identity.canIssueFreeTickets ? (
               <FreeTickets />
             ) : (
-              <Notice>Your account cannot access Free Tickets.</Notice>
+              <Notice>Your account cannot access Complimentary Tickets.</Notice>
             )
           ) : section === "event-settings" ? (
             canManageEventSettings ? (
@@ -582,7 +582,7 @@ function Bookings({ compact = false }) {
                 "PAYMENT_REVIEW",
               ].map((s) => (
                 <option key={s} value={s}>
-                  {s === "all" ? "All payment states" : s.replaceAll("_", " ")}
+                  {s === "all" ? "All payment states" : statusLabel(s)}
                 </option>
               ))}
             </select>
@@ -650,7 +650,7 @@ function Bookings({ compact = false }) {
                     </td>
                     <td>
                       <b>{money(b.amount)}</b>
-                      <small>{b.method}</small>
+                      <small>{statusLabel(b.method)}</small>
                     </td>
                     <td>
                       <Status value={b.status} />
@@ -841,7 +841,7 @@ function BookingDetail({ id }) {
                 <dd>{money(b.platformFee)}</dd>
                 <dt>Grand Total</dt>
                 <dd>
-                  {money(b.amount)} · {b.method}
+                  {money(b.amount)} · {statusLabel(b.method)}
                 </dd>
                 <dt>Created</dt>
                 <dd>{dateTime(b.createdAt)}</dd>

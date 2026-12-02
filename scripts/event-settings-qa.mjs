@@ -22,7 +22,7 @@ try {
   await admin.getByRole("button", { name: /Sign in securely/ }).click();
   await admin.waitForURL("**/admin/event-settings");
   await expect(admin.getByRole("navigation", { name: "Event management" }).getByRole("link")).toHaveText([
-    "Overview", "Bookings", "Check-ins", "Open gate scanner", "Free Tickets", "Event Settings",
+    "Overview", "Bookings", "Check-ins", "Open gate scanner", "Complimentary Tickets", "Event Settings",
   ]);
   const toggle = admin.getByRole("switch", { name: "Cash Payment" });
   const track = toggle.locator(".cash-payment-track");
