@@ -164,9 +164,9 @@ The application does not import account keys or trigger real WhatsApp sends
 in automated tests. Production account delivery must be checked after the owner
 activates WHATSAPP_MODE. No database migration or customer record rewrite is needed.
 
-## Bulk Complimentary Tickets
+## Bulk Special Invitations
 
-The Mathu-only Bulk Complimentary Tickets tab previews UTF-8 CSVs without retaining the
+The Mathu-only Bulk Special Invitations tab previews UTF-8 CSVs without retaining the
 file or issuing tickets. Defaults are 64 KiB, 100 customer rows and 160 characters
 per input field. The three optional `BULK_FREE_MAX_*` settings in `.env.example`
 adjust these limits within the supported bounds. A single ticket still follows
@@ -207,7 +207,7 @@ from delivery, which the app has no verified callback for.
    production database without approval.
 3. Run `npm run build` for the release and restart the existing
    application using the usual VPS procedure. Check `/api/health` and sign in as
-   Mathu to confirm the Bulk Complimentary Tickets tab loads.
+   Mathu to confirm the Bulk Special Invitations tab loads.
 4. Verify `WHATSAPP_MODE=live`, the existing built-in AskEVA adapter
    (`ASKEVA_ADAPTER_MODULE` unset), and the approved English template on the
    configured AskEVA account. No new live credential or template setting is

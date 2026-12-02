@@ -17,7 +17,7 @@ import { Wordmark, Loading, DemoBanner } from "./common";
 const groupCashSuccess =
   "Cash payment confirmed and the whole group is checked in. No re-entry.";
 const freeGroupSuccess =
-  "Complimentary ticket approved. The whole group is checked in.";
+  "Special invitation approved. The whole group is checked in.";
 
 export function Scanner({ history = false }) {
   const router = useRouter();
@@ -317,7 +317,7 @@ export function Scanner({ history = false }) {
                   {result.paymentStatus === "DUE"
                     ? "CASH PAYMENT PENDING"
                     : freeGroup
-                      ? "COMPLIMENTARY TICKET"
+                      ? "SPECIAL INVITATION"
                       : "PAYMENT VERIFIED"}
                 </div>
                 {!freeGroup && (
@@ -345,7 +345,7 @@ export function Scanner({ history = false }) {
                     {result.method === "CASH"
                       ? "Cash"
                       : result.method === "FREE"
-                        ? "Complimentary Ticket"
+                        ? "Special Invitation"
                         : "Online payment"}{" "}
                     · {money(result.amount)}
                   </p>
@@ -381,7 +381,7 @@ export function Scanner({ history = false }) {
                   <>
                     <h3>
                       {freeGroup
-                        ? "Valid Complimentary Ticket"
+                        ? "Valid Special Invitation"
                         : groupCashDue
                           ? "Group Ticket"
                           : "Valid Group Ticket"}

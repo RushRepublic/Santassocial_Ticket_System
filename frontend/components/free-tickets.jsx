@@ -33,9 +33,9 @@ export function FreeTickets() {
   return (
     <div className="free-tickets">
       <header className="free-ticket-header">
-        <div className="admin-page-heading"><h1>Complimentary Tickets</h1></div>
-        <div className="date-filter free-ticket-tabs" role="tablist" aria-label="Complimentary ticket mode">
-          {["Single Complimentary Ticket", "Bulk Complimentary Tickets"].map((label, index) => (
+        <div className="admin-page-heading"><h1>Special Invitations</h1></div>
+        <div className="date-filter free-ticket-tabs" role="tablist" aria-label="Special invitation mode">
+          {["Single Special Invitation", "Bulk Special Invitations"].map((label, index) => (
             <button
               key={label}
               type="button"
@@ -288,7 +288,7 @@ function SingleFreeTicket() {
           {error && <Notice>{error}</Notice>}
           <div className="free-ticket-action">
             <button className="button" type="submit" disabled={!valid || busy}>
-              {busy ? "Generating Complimentary Ticket..." : "Generate Complimentary Ticket"}
+              {busy ? "Generating Special Invitation..." : "Generate Special Invitation"}
             </button>
           </div>
         </form>

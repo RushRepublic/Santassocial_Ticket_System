@@ -83,7 +83,7 @@ export async function renderTicketPng(booking) {
     color: { dark: colors.green, light: "#ffffff" },
   });
   const status = booking.status === "FREE"
-    ? "Complimentary Ticket"
+    ? "Special Invitation"
     : pending
       ? `CASH DUE · ${amount} · APPROVAL REQUIRED`
       : (ticket ? ticket.status === "APPROVED" : booking.checkedInAt)

@@ -183,7 +183,7 @@ export function Admin() {
               aria-current={section === "free-tickets" ? "page" : undefined}
             >
               <Ticket size={19} />
-              Complimentary Tickets
+              Special Invitations
             </Link>
           )}
           {canManageEventSettings && (
@@ -249,7 +249,7 @@ export function Admin() {
             identity.canIssueFreeTickets ? (
               <FreeTickets />
             ) : (
-              <Notice>Your account cannot access Complimentary Tickets.</Notice>
+              <Notice>Your account cannot access Special Invitations.</Notice>
             )
           ) : section === "event-settings" ? (
             canManageEventSettings ? (
@@ -831,6 +831,12 @@ function BookingDetail({ id }) {
               <dl className="detail-list">
                 <dt>Event day</dt>
                 <dd>{eventDate(b.eventDate)}</dd>
+                {b.method === "FREE" && (
+                  <>
+                    <dt>Ticket Type</dt>
+                    <dd>{statusLabel(b.method)}</dd>
+                  </>
+                )}
                 <dt>Guests</dt>
                 <dd>
                   {b.adults} adults + {b.kids} kids = {b.people}
@@ -841,7 +847,8 @@ function BookingDetail({ id }) {
                 <dd>{money(b.platformFee)}</dd>
                 <dt>Grand Total</dt>
                 <dd>
-                  {money(b.amount)} · {statusLabel(b.method)}
+                  {money(b.amount)}
+                  {b.method !== "FREE" && ` · ${statusLabel(b.method)}`}
                 </dd>
                 <dt>Created</dt>
                 <dd>{dateTime(b.createdAt)}</dd>

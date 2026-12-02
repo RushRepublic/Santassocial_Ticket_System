@@ -28,11 +28,11 @@ try {
     .getByLabel("Password", { exact: true })
     .fill(process.env.QA_ADMIN_PASSWORD);
   await page.getByRole("button", { name: /Sign in securely/ }).click();
-  const single = page.getByRole("tab", { name: "Single Complimentary Ticket" });
-  const bulk = page.getByRole("tab", { name: "Bulk Complimentary Tickets" });
+  const single = page.getByRole("tab", { name: "Single Special Invitation" });
+  const bulk = page.getByRole("tab", { name: "Bulk Special Invitations" });
   await expect(single).toHaveAttribute("aria-selected", "true");
   await expect(
-    page.getByRole("link", { name: "Complimentary Tickets", exact: true }),
+    page.getByRole("link", { name: "Special Invitations", exact: true }),
   ).toBeVisible();
   await page.getByLabel("Full Name").fill("Unsaved Single Guest");
   await single.focus();
@@ -52,7 +52,7 @@ try {
     expect((await single.boundingBox()).width).toBe((await bulk.boundingBox()).width);
     const [heading, card, historyCard, inputBox, sampleBox] = await Promise.all([
       page
-        .getByRole("heading", { name: "Complimentary Tickets", exact: true })
+        .getByRole("heading", { name: "Special Invitations", exact: true })
         .boundingBox(),
       uploadCard.boundingBox(),
       history.boundingBox(),
@@ -122,7 +122,7 @@ try {
     expect(box.x + box.width).toBeLessThanOrEqual(width);
   }
   const generate = page.getByRole("button", {
-    name: "Generate Bulk Complimentary Tickets",
+    name: "Generate Bulk Special Invitations",
   });
   await generate.click();
   const confirmation = page.getByRole("dialog");
@@ -130,9 +130,9 @@ try {
     name: "Confirm & Generate",
   });
   await expect(confirmation).toContainText(
-    "generate 2 complimentary Group QR Tickets",
+    "generate 2 special invitations",
   );
-  await expect(confirmation).toHaveAccessibleName("Generate Complimentary Tickets?");
+  await expect(confirmation).toHaveAccessibleName("Generate Special Invitations?");
   await expect(approve).toBeDisabled();
   await confirmation.press("Escape");
   await expect(confirmation).toBeHidden();
@@ -182,22 +182,24 @@ try {
   await expect(
     ticket.getByRole("heading", { name: "Sample, One" }),
   ).toBeVisible();
-  await expect(ticket.locator(".ticket-status")).toHaveText("Complimentary Ticket");
+  await expect(ticket.locator(".ticket-status")).toHaveText("Special Invitation");
   await ticket.close();
   await single.click();
   await page.getByLabel("Full Name").fill("Single QA Guest");
   await page.getByLabel("Mobile Number").fill("9876543212");
   await page
-    .getByRole("button", { name: "Generate Complimentary Ticket", exact: true })
+    .getByRole("button", { name: "Generate Special Invitation", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "Single QA Guest" }),
   ).toBeVisible();
-  await expect(page.locator(".ticket-status")).toHaveText("Complimentary Ticket");
+  await expect(page.locator(".ticket-status")).toHaveText("Special Invitation");
   const bookingId = new URL(page.url()).pathname.split("/").at(-1);
   await page.goto(origin + "/admin/bookings/" + bookingId);
-  await expect(page.locator(".status-free")).toHaveText("Complimentary Ticket");
-  await expect(page.getByText("₹0 · Complimentary Ticket", { exact: true })).toBeVisible();
+  await expect(page.locator(".status-free")).toHaveText("Special Invitation");
+  const details = page.locator(".detail-list");
+  await expect(details.getByText("Ticket Type", { exact: true })).toBeVisible();
+  await expect(details.getByText("Special Invitation", { exact: true })).toBeVisible();
   console.log(
     "Bulk CSV preview, confirmation, refresh recovery, downloads, responsive layout and the single-ticket flow passed.",
   );

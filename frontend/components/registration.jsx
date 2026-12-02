@@ -1143,7 +1143,7 @@ export function Checkout() {
                 ? "Verifying payment…"
                 : "Preparing your booking…"
               : pricing.amount === 0
-                ? "Confirm complimentary booking"
+                ? "Confirm special invitation"
                 : draft.method === "CASH"
                   ? "Reserve & pay at counter"
                   : `Continue to payment · ${money(pricing.amount)}`}

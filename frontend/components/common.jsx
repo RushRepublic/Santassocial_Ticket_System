@@ -86,7 +86,7 @@ export function Loading() {
   );
 }
 export function statusLabel(value) {
-  return value === "FREE" ? "Complimentary Ticket" : value.replaceAll("_", " ");
+  return value === "FREE" ? "Special Invitation" : value.replaceAll("_", " ");
 }
 export function Status({ value }) {
   return (

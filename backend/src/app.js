@@ -775,7 +775,7 @@ export function createApp(
       next(
         req.staffIdentity?.canIssueFreeTickets
           ? undefined
-          : new AppError(403, "Your account cannot issue complimentary tickets."),
+          : new AppError(403, "Your account cannot issue special invitations."),
       ),
   ];
   app.get("/api/admin/free-tickets", requireFreeTicketIssuer, async (_req, res) => {
@@ -1294,7 +1294,7 @@ export function createApp(
       if (error.type === "entity.too.large")
         return res.status(413).json({ error: "This CSV exceeds the upload size limit." });
       if (missingBulkTables(error))
-        return res.status(503).json({ error: "Bulk Complimentary Tickets requires the database migration." });
+        return res.status(503).json({ error: "Bulk Special Invitations require the database migration." });
     }
     if (error instanceof z.ZodError)
       return res.status(400).json({

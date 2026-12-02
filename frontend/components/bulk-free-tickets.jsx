@@ -389,8 +389,8 @@ export function BulkFreeTickets({ active }) {
                 disabled={!approvedCount || Boolean(busy)}
                 onClick={confirm}
               >
-                <Upload size={16} aria-hidden="true" /> Generate Bulk Complimentary
-                Tickets
+                <Upload size={16} aria-hidden="true" /> Generate Bulk Special
+                Invitations
               </button>
             )}
             {preview.summary.invalid > 0 && (
@@ -608,11 +608,12 @@ export function BulkFreeTickets({ active }) {
         ref={dialog}
         aria-labelledby="bulk-confirm-title"
       >
-        <h2 id="bulk-confirm-title">Generate Complimentary Tickets?</h2>
+        <h2 id="bulk-confirm-title">Generate Special Invitations?</h2>
         <p>
-          You are about to generate {approvedCount} complimentary Group QR{" "}
-          {approvedCount === 1 ? "Ticket" : "Tickets"}. Each approved row
-          creates a separate booking and queues a WhatsApp confirmation.
+          You are about to generate {approvedCount} special{" "}
+          {approvedCount === 1 ? "invitation" : "invitations"}. Each approved
+          row creates a separate booking with a Group QR ticket and queues a
+          WhatsApp confirmation.
         </p>
         <label className="bulk-free-check">
           <input

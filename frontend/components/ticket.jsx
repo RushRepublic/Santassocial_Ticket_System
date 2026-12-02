@@ -275,7 +275,7 @@ export function GroupTicket({ id }) {
                 >
                   <CheckCircle size={15} />
                   {booking.status === "FREE"
-                    ? "Complimentary Ticket"
+                    ? "Special Invitation"
                     : booking.status === "PENDING_CASH"
                       ? `CASH DUE · ${money(booking.amount)} · APPROVAL REQUIRED`
                       : (
