@@ -1630,6 +1630,9 @@ input::placeholder {
   font-size: 14px;
   letter-spacing: 1px;
 }
+.single-group-ticket .ticket-body > .eyebrow {
+  margin-bottom: 0;
+}
 .ticket-body h2 {
   font-size: 28px;
 }

@@ -1,5 +1,6 @@
 import { chromium, expect } from "@playwright/test";
 import { existsSync, mkdirSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { randomInt, randomUUID } from "node:crypto";
 import QRCode from "qrcode";
 import sharp from "sharp";
@@ -56,7 +57,7 @@ try {
   const otp = await post("/otp/send", { mobile });
   await post("/otp/verify", { mobile, challengeId: otp.challengeId, otp: otp.demoCode });
   const input = {
-    name: "Group QR QA",
+    name: "Asha Meera Lakshmi Radhakrishnan Venkatasubramanian",
     discoverySource: "google",
     eventDate: "2026-12-05",
     adults: 3,
@@ -77,17 +78,25 @@ try {
   const receipt = await browser.newPage();
   for (const [booking, label] of [[paid, "online"], [cash, "cash"]]) {
     await receipt.goto(`${origin}/ticket/${booking.id}#${booking.qrToken}`);
-    await expect(receipt.getByRole("heading", { name: "Group Ticket", exact: true })).toBeVisible();
+    const name = receipt.getByRole("heading", { name: input.name, exact: true });
+    await expect(name).toBeVisible();
+    await expect(receipt.getByRole("heading", { name: /group ticket/i })).toHaveCount(0);
+    await expect(receipt.locator(".ticket-body > .eyebrow + h2")).toHaveText(input.name);
+    await expect(receipt.locator(".ticket-body > .eyebrow")).toHaveText(booking.reference);
     await expect(receipt.locator(".ticket-status")).toContainText(label === "cash" ? "₹660" : "₹676.50");
     await expect(receipt.getByText("11:00 AM – 10:00 PM", { exact: true })).toBeVisible();
     await expect(receipt.locator(".ticket-carousel")).toHaveCount(0);
     await expect(receipt.getByText(/Ticket 1 of/)).toHaveCount(0);
     const qr = receipt.getByAltText("Secure group booking QR", { exact: true });
     await expect(qr).toHaveCount(1);
-    for (const width of [360, 768, 1440]) {
+    for (const width of [320, 768, 1440]) {
       await receipt.setViewportSize({ width, height: 900 });
       expect(await receipt.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await expect(receipt.locator(".ticket-counts strong")).toHaveText(["3", "2", "5"]);
+      const card = await receipt.locator(".digital-ticket").boundingBox();
+      const qrBox = await qr.boundingBox();
+      expect(Math.abs(card.x + card.width / 2 - qrBox.x - qrBox.width / 2)).toBeLessThan(1);
+      expect(await name.evaluate((heading) => heading.scrollWidth <= heading.clientWidth)).toBe(true);
       const { data, info } = await sharp(await qr.screenshot()).ensureAlpha()
         .raw().toBuffer({ resolveWithObject: true });
       expect(jsQR(new Uint8ClampedArray(data), info.width, info.height)?.data).toBe(booking.qrToken);
@@ -95,7 +104,16 @@ try {
         path: `test-results/group-${label}-${width}.png`,
       });
     }
-    await expect(receipt.getByRole("button", { name: "Download PDF" })).toBeEnabled();
+    const pngDownload = receipt.waitForEvent("download");
+    await receipt.getByRole("button", { name: "Save QR image" }).click();
+    const png = await readFile(await (await pngDownload).path());
+    const { data, info } = await sharp(png).ensureAlpha().raw()
+      .toBuffer({ resolveWithObject: true });
+    expect(jsQR(new Uint8ClampedArray(data), info.width, info.height)?.data).toBe(booking.qrToken);
+    const pdfDownload = receipt.waitForEvent("download");
+    await receipt.getByRole("button", { name: "Download PDF" }).click();
+    const pdf = await readFile(await (await pdfDownload).path());
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
   }
   await receipt.close();
   await page.setViewportSize({ width: 390, height: 844 });

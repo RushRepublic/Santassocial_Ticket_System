@@ -183,6 +183,8 @@ try {
     ticket.getByRole("heading", { name: "Sample, One" }),
   ).toBeVisible();
   await expect(ticket.locator(".ticket-status")).toHaveText("Special Invitation");
+  await expect(ticket.locator(".ticket-body > .eyebrow + h2")).toHaveText("Sample, One");
+  await expect(ticket.getByRole("heading", { name: /group ticket/i })).toHaveCount(0);
   await ticket.close();
   await single.click();
   await page.getByLabel("Full Name").fill("Single QA Guest");
@@ -194,6 +196,8 @@ try {
     page.getByRole("heading", { name: "Single QA Guest" }),
   ).toBeVisible();
   await expect(page.locator(".ticket-status")).toHaveText("Special Invitation");
+  await expect(page.locator(".ticket-body > .eyebrow + h2")).toHaveText("Single QA Guest");
+  await expect(page.getByRole("heading", { name: /group ticket/i })).toHaveCount(0);
   const bookingId = new URL(page.url()).pathname.split("/").at(-1);
   await page.goto(origin + "/admin/bookings/" + bookingId);
   await expect(page.locator(".status-free")).toHaveText("Special Invitation");

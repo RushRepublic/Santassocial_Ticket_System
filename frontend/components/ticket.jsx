@@ -182,9 +182,7 @@ export function GroupTicket({ id }) {
   if (!booking) return <Loading />;
   return (
     <main className="ticket-page">
-      <h1 className="sr-only">
-        {individual ? "Your Santa Social ticket" : "Santa Social – Group Ticket"}
-      </h1>
+      <h1 className="sr-only">Your Santa Social ticket</h1>
       {individual && (
         <span className="sr-only" aria-live="polite">
           Ticket {selected + 1} of {tickets.length}
@@ -231,7 +229,7 @@ export function GroupTicket({ id }) {
               )}
               <div className="ticket-body">
                 <p className="eyebrow">{ticket.number || booking.reference}</p>
-                {ticket.category ? (
+                {ticket.category && (
                   <>
                     <h3>
                       {ticket.category === "ADULT" ? "Adult" : "Kids"} Ticket
@@ -243,7 +241,7 @@ export function GroupTicket({ id }) {
                         : "Not Scanned"}
                     </p>
                   </>
-                ) : <h3>Group Ticket</h3>}
+                )}
                 <h2>{booking.name}</h2>
                 <p className="ticket-event-date">
                   <CalendarDays size={18} />
