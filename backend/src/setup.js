@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { openDatabase, migrate, migrateBulkFreeTickets } from "./db.js";
+import { openDatabase, migrate, migrateBulkFreeTickets, migrateEitherDayInvitations } from "./db.js";
 import { demo, production } from "./config.js";
 import { passwordHash } from "./security.js";
 import { now } from "./services.js";
@@ -39,6 +39,7 @@ if (
   const db = await openDatabase();
   try {
     if (process.argv[2] === "bulk-free-tickets") await migrateBulkFreeTickets(db);
+    else if (process.argv[2] === "either-day-invitations") await migrateEitherDayInvitations(db);
     else await migrate(db);
     if (process.argv[2] === "seed") await seed(db);
     console.log("Database setup complete.");

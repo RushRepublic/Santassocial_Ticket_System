@@ -26,22 +26,23 @@ import { dispatchNotifications } from "../src/providers.js";
 const header = BULK_FREE_HEADERS.join(",");
 const parse = (text, name = "customers.csv", limits) =>
   parseBulkFreeCsv(Buffer.from(text), name, limits);
-const sample = "Sample Guest,9876543210,1,0,2026-12-05";
+assert.equal(header, "Name,Mobile Number,Adults,Kids");
+const sample = "Sample Guest,9876543210,1,0";
 
 test("CSV parser supports BOM, multiline and quoted fields, blank rows and reordered headers", () => {
   const rows = parse(
-    `\uFEFFEvent Date,Kids,Adults,Mobile Number,Name\r\n\r\n2026-12-05,1,2,+91 98765-43210,"Kumar, Rahul ""R"""\r\n2026-12-06,0,1,9876543211,"Line\nBreak"\r\n,,,,\r\n`,
+    `\uFEFF Kids ,ADULTS,mobile NUMBER,Name\r\n\r\n1,2,+91 98765-43210,"Kumar, Rahul ""R"""\r\n0,1,9876543211,"Line\nBreak"\r\n,,,\r\n`,
   );
   assert.deepEqual(
     rows.map(({ rowNumber, fields }) => [rowNumber, fields]),
     [
-      [3, ['Kumar, Rahul "R"', "+91 98765-43210", "2", "1", "2026-12-05"]],
-      [4, ["Line\nBreak", "9876543211", "1", "0", "2026-12-06"]],
+      [3, ['Kumar, Rahul "R"', "+91 98765-43210", "2", "1"]],
+      [4, ["Line\nBreak", "9876543211", "1", "0"]],
     ],
   );
   assert.throws(() => parse("Name,Adults\nA,2"), /Missing CSV columns/);
   assert.throws(() => parse(`${header},Name\n${sample}`), /duplicate column/);
-  assert.throws(() => parse(`${header},Other\n${sample}`), /exactly the five/);
+  assert.throws(() => parse(`${header},Event Date\n${sample}`), /exactly the four/);
   assert.throws(() => parse(`${header}\n"Bad Quote`), /Unclosed quoted/);
   assert.throws(() => parse(`${header}\n"Bad"quote`), /Malformed CSV/);
   assert.throws(() => parse(`${header}\n`), /no customer rows/);
@@ -70,7 +71,7 @@ test("CSV parser supports BOM, multiline and quoted fields, blank rows and reord
   assert.equal(bulkCsvCell("@sum"), `"'@sum"`);
 });
 
-test("normalization applies the single Free Ticket guest and event rules", () => {
+test("normalization applies the shared guest restrictions and closes after the last event day", () => {
   const previous = config.demoDate;
   config.demoDate = "2026-12-05";
   const event = { maxGroup: 5, allowKidsOnly: 0 };
@@ -81,27 +82,28 @@ test("normalization applies the single Free Ticket guest and event rules", () =>
         event,
       );
     assert.deepEqual(
-      row("Rahul Kumar, +91 (98765) 43210,2,1,2026-12-06").data,
+      row("Rahul Kumar, +91 (98765) 43210,2,1").data,
       {
         name: "Rahul Kumar",
         mobile: "9876543210",
         adults: 2,
         kids: 1,
-        eventDate: "2026-12-06",
       },
     );
     for (const [line, error] of [
-      [",9876543210,1,0,2026-12-05", /Name/],
-      ["Test Guest,+1 9876543210,1,0,2026-12-05", /Indian mobile/],
-      ["Test Guest,9876543210,1.5,0,2026-12-05", /Adults/],
-      ["Test Guest,9876543210,1,-1,2026-12-05", /Kids/],
-      ["Test Guest,9876543210,0,2,2026-12-05", /supervising adult/],
-      ["Test Guest,9876543210,4,2,2026-12-05", /between 1 and 5/],
-      ["Test Guest,9876543210,1,0,2026-12-04", /no longer available/],
-      ["Test Guest,9876543210,1,0,2026-12-07", /no longer available/],
+      [",9876543210,1,0", /Name/],
+      ["Test Guest,+1 9876543210,1,0", /Indian mobile/],
+      ["Test Guest,9876543210,1.5,0", /Adults/],
+      ["Test Guest,9876543210,1,-1", /Kids/],
+      ["Test Guest,9876543210,0,2", /supervising adult/],
+      ["Test Guest,9876543210,4,2", /between 1 and 5/],
     ])
       assert.match(row(line).error, error);
     assert.match(row(sample, { maxFieldLength: 4 }).error, /longer/);
+    config.demoDate = "2026-12-06";
+    assert.equal(row(sample).error, undefined);
+    config.demoDate = "2026-12-07";
+    assert.match(row(sample).error, /no longer available/);
   } finally {
     config.demoDate = previous;
   }
@@ -148,7 +150,7 @@ test("bulk import end to end persists results, uses Mathu access, rolls back row
       .set("Origin", config.origin)
       .set("Cookie", cookie);
   }
-  const csv = `\uFEFF${header}\r\n"Rahul, Kumar",+91 9876543210,2,1,2026-12-05\r\nPriya Sharma,9876543211,1,0,2026-12-06\r\n"RAHUL, KUMAR",9876543210,2,1,2026-12-05\r\n=5+5,invalid,1,0,2026-12-05\r\nExisting Guest,9876543212,1,0,2026-12-05\r\nRollback Guest,9876543213,1,0,2026-12-05\r\nLate Match,9876543214,1,0,2026-12-05\r\n`;
+  const csv = `\uFEFF${header}\r\n"Rahul, Kumar",+91 9876543210,2,1\r\nPriya Sharma,9876543211,1,0\r\n"RAHUL, KUMAR",9876543210,2,1\r\n=5+5,invalid,1,0\r\nExisting Guest,9876543212,1,0\r\nRollback Guest,9876543213,1,0\r\nLate Match,9876543214,1,0\r\n`;
   function upload(
     path,
     cookie,
@@ -290,17 +292,48 @@ test("bulk import end to end persists results, uses Mathu access, rolls back row
       issuer,
     ).expect(200);
     assert.equal(ticket.entryMode, "GROUP");
+    assert.equal(ticket.eitherDayInvitation, true);
+    assert.equal(result.rows[0].eventDate, undefined);
     await get(`/api/tickets/${rahul.id}/download?format=pdf`, issuer)
       .expect(200)
       .expect("Content-Type", /pdf/);
-    await post("/api/scanner/verify", gate)
-      .set("Idempotency-Key", randomUUID())
-      .send({ token: qrToken(priya) })
-      .expect(400);
-    await post("/api/scanner/checkin", gate)
-      .set("Idempotency-Key", randomUUID())
-      .send({ token: qrToken(rahul) })
-      .expect(200);
+    const scan = (booking, status) => post("/api/scanner/verify", gate)
+      .send({ token: qrToken(booking) }).expect(status);
+    const approve = (booking, key = randomUUID(), fields = {}) =>
+      post("/api/scanner/checkin", gate).set("Idempotency-Key", key)
+        .send({ token: qrToken(booking), ...fields });
+    const counts = async (date) =>
+      (await get(`/api/admin/dashboard?date=${date}`, issuer).expect(200)).body;
+    assert.equal((await counts("all")).totalBookings, 4);
+    assert.equal((await counts("2026-12-05")).totalBookings, 2);
+    assert.equal((await counts("2026-12-06")).totalBookings, 0);
+    assert.equal((await scan(rahul, 200)).body.eitherDayInvitation, true);
+    await post("/api/scanner/verify", gate).send({ token: `ss_${"a".repeat(64)}` }).expect(404);
+    await approve(rahul, randomUUID(), { amountReceived: 0 }).expect(409);
+    await scan(rahul, 200);
+    const key = randomUUID();
+    const approvals = await Promise.all([approve(rahul, key), approve(rahul)]);
+    assert.deepEqual(approvals.map(({ status }) => status).sort(), [200, 409]);
+    assert.equal(approvals.find((res) => res.status === 200).body.eventDate, "2026-12-05");
+    await scan(rahul, 409);
+    config.demoDate = "2026-12-07";
+    await scan(priya, 400);
+    await approve(priya).expect(400);
+    config.demoDate = "2026-12-06";
+    await approve(rahul, key).expect(409);
+    assert.equal((await scan(rahul, 409)).body.details.actualEntryDate, "2026-12-05");
+    await post("/api/scanner/verify", gate).send({ token: singleExisting.qrToken }).expect(400);
+    await scan(priya, 200);
+    assert.equal((await approve(priya).expect(200)).body.eventDate, "2026-12-06");
+    await scan(priya, 409);
+    assert.equal((await counts("2026-12-05")).totalBookings, 3);
+    assert.equal((await counts("2026-12-06")).totalBookings, 1);
+    assert.equal((await counts("all")).totalBookings, 4);
+    assert.equal((await counts("all")).revenue, 0);
+    const { body: details } = await get(`/api/admin/bookings/${priya.id}`, issuer).expect(200);
+    assert.equal(details.checkins[0].eventDate, "2026-12-06");
+    config.demoDate = "2026-12-05";
+    await scan(priya, 409);
     const exported = await get(`${base}/${id}?format=csv`, issuer).expect(200);
     assert.match(exported.text, /"'=5\+5"/);
     assert.doesNotMatch(exported.text, /#ss_|ss_[a-f0-9]{64}/);
@@ -347,16 +380,14 @@ test("bulk import end to end persists results, uses Mathu access, rolls back row
     ]);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].to, "919876543210");
-    assert.equal(calls[0].template.name, "santa_social_bulk_free_ticket");
+    assert.equal(calls[0].template.name, "santa_social_special_invitation_any_day");
     assert.equal(calls[0].template.language.code, "en");
     assert.deepEqual(
       calls[0].template.components[0].parameters.map(({ text }) => text),
       [
         "Rahul, Kumar",
         rahul.reference,
-        "Saturday, 5 December 2026",
-        "2",
-        "1",
+        "2 Adults, 1 Child",
         `${config.origin}/ticket/${rahul.id}#${qrToken(rahul)}`,
       ],
     );
@@ -386,7 +417,7 @@ test("bulk import end to end persists results, uses Mathu access, rolls back row
     assert.ok(Date.parse((await current()).nextAttemptAt) > Date.now());
     assert.equal(calls[1].to, "919876543211");
     assert.equal(
-      calls[1].template.components[0].parameters[5].text,
+      calls[1].template.components[0].parameters[3].text,
       `${config.origin}/ticket/${priya.id}#${qrToken(priya)}`,
     );
     await dispatchBulkFreeNotification(db, provider);
@@ -427,12 +458,12 @@ test("bulk import end to end persists results, uses Mathu access, rolls back row
       [1, 1, 0],
     );
 
-    const separate = `${header}\nExisting Guest,9876543212,1,0,2026-12-05\nExisting Guest,9876543212,1,0,2026-12-06`;
+    assert.equal(calls[1].template.components[0].parameters[2].text, "1 Adult");
+    const separate = `${header}\nExisting Guest,9876543212,1,0`;
     const separatePreview = (
       await upload(`${base}/preview`, issuer, separate).expect(200)
     ).body;
     assert.equal(separatePreview.summary.warnings, 1);
-    assert.equal(separatePreview.rows[1].warning, undefined);
     const approved = (
       await upload(base, issuer, separate)
         .set("X-Bulk-Review", separatePreview.review)
@@ -444,9 +475,34 @@ test("bulk import end to end persists results, uses Mathu access, rolls back row
     const approvedResult = (
       await get(`${base}/${approved.id}`, issuer).expect(200)
     ).body;
-    assert.equal(approvedResult.summary.generated, 2);
+    assert.equal(approvedResult.summary.generated, 1);
     assert.notEqual(approvedResult.rows[0].bookingId, singleExisting.id);
-    assert.equal(approvedResult.rows[1].eventDate, "2026-12-06");
+
+    // Simulate rows persisted by the former five-column workflow.
+    const [{ issuerId }] = await db.all("SELECT issuerId FROM bulk_free_imports WHERE id = ?", [id]);
+    const legacyId = randomUUID();
+    await db.run(
+      "INSERT INTO bulk_free_imports (id,fingerprint,issuerId,fileName,totalRecords,createdAt) VALUES (?,?,?,?,?,?)",
+      [legacyId, "c".repeat(64), issuerId, "old.csv", 1, early],
+    );
+    await db.run(
+      "INSERT INTO bulk_free_rows (importId,rowNumber,status,payload) VALUES (?,?,?,?)",
+      [legacyId, 2, "QUEUED", JSON.stringify({
+        name: "Legacy Guest", mobile: "9876543219", adults: 1, kids: 0, eventDate: "2026-12-05",
+      })],
+    );
+    await processBulkFreeTickets(db);
+    const [legacy] = await db.all("SELECT * FROM bookings WHERE mobile = ?", ["9876543219"]);
+    assert.equal(legacy.eitherDayInvitation, 0);
+    assert.equal((await get(`${base}/${legacyId}`, issuer).expect(200)).body.rows[0].eventDate, "2026-12-05");
+    config.demoDate = "2026-12-06";
+    await scan(legacy, 400);
+    responseStatus = 200;
+    await resetPace();
+    await db.run("UPDATE notification_logs SET nextAttemptAt = ? WHERE bookingId = ?", [early, legacy.id]);
+    await dispatchBulkFreeNotification(db, provider);
+    assert.equal(calls.at(-1).template.name, "santa_social_bulk_free_ticket");
+    assert.equal(calls.at(-1).template.components[0].parameters.length, 6);
   } finally {
     await db.close();
     rmSync(folder, { recursive: true, force: true });

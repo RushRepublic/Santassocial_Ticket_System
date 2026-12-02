@@ -1,4 +1,4 @@
-import { AppError } from "./services.js";
+import { AppError, isEitherDayInvitation } from "./services.js";
 import { askevaConfirmedTicketTemplate } from "./config.js";
 
 // Supplied AskEVA PDF, pages 2-7 and 28-34. Never log the URL: its
@@ -6,6 +6,7 @@ import { askevaConfirmedTicketTemplate } from "./config.js";
 const endpoint = "https://backend.askeva.io/v1/message/send-message";
 const legacyTicketTemplate = "santa_social_ticket";
 const bulkFreeTemplate = "santa_social_bulk_free_ticket";
+const eitherDayTemplate = "santa_social_special_invitation_any_day";
 const text = (value) => ({ type: "text", text: String(value) });
 const body = (values) => ({ type: "body", parameters: values.map(text) });
 const deliveryError = () =>
@@ -72,11 +73,15 @@ export function createAskevaMessaging({
     }
   }
 
-  function ticketDetails({ ticketLink, eventDate, name, reference, adults, kids }) {
+  function validateTicketLink(ticketLink) {
     if (!ticketLink) throw Error("No deliverable ticket for this booking update.");
     const link = new URL(ticketLink);
     if (link.protocol !== "https:" || !/^#ss_[a-f0-9]{64}$/.test(link.hash))
       throw Error("A secure HTTPS ticket link is required.");
+  }
+
+  function ticketDetails({ ticketLink, eventDate, name, reference, adults, kids }) {
+    validateTicketLink(ticketLink);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate))
       throw Error("Invalid event date.");
     const date = new Intl.DateTimeFormat("en-GB", {
@@ -105,6 +110,17 @@ export function createAskevaMessaging({
     async sendBulkFreeTicket(message) {
       if (message.status !== "FREE" || message.method !== "FREE")
         throw Error("A free ticket is required.");
+      if (isEitherDayInvitation(message)) {
+        validateTicketLink(message.ticketLink);
+        const { name, reference, adults, kids, ticketLink } = message;
+        const guests = [
+          adults ? `${adults} ${adults === 1 ? "Adult" : "Adults"}` : "",
+          kids ? `${kids} ${kids === 1 ? "Child" : "Children"}` : "",
+        ].filter(Boolean).join(", ");
+        return send(message.mobile, eitherDayTemplate, [
+          body([name, reference, guests, ticketLink]),
+        ], { bulk: true, languageCode: "en" });
+      }
       return send(message.mobile, bulkFreeTemplate, [
         body([...ticketDetails(message), message.ticketLink]),
       ], { bulk: true, languageCode: "en" });

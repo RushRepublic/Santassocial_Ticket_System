@@ -1,4 +1,5 @@
 "use client";
+import { bulkInvitationValidity } from "../../config/bulk-free-tickets.js";
 import { EVENT_DATES, EVENT_HOURS_LABEL } from "../../config/event-dates.js";
 import { readLandingSignals, resolveLeadAttribution } from "../../config/lead-attribution.js";
 import { useState, useEffect, useRef } from "react";
@@ -1427,7 +1428,7 @@ export function RetrieveTicket() {
               <div className="retrieved-booking" key={b.id}>
                 <div>
                   <b>{b.reference}</b>
-                  <p>{eventDate(b.eventDate)}</p>
+                  <p>{b.eitherDayInvitation ? bulkInvitationValidity : eventDate(b.eventDate)}</p>
                   <small>
                     {b.people} guests · {money(b.amount)}
                   </small>

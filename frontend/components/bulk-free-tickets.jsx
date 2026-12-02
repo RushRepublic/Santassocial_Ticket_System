@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
 import {
   BULK_FREE_HEADERS,
+  bulkInvitationValidity,
   bulkCsvCell,
 } from "../../config/bulk-free-tickets.js";
 import { api, dateTime, post } from "@/lib/api";
@@ -12,9 +13,10 @@ import { Loading, Notice } from "./common";
 const endpoint = "/admin/free-tickets/bulk";
 const sample = [
   BULK_FREE_HEADERS.join(","),
-  "Rahul Kumar,9876543210,2,1,2026-12-05",
-  "Priya Sharma,9876543211,1,0,2026-12-06",
-  "Arun Raj,9876543212,3,2,2026-12-05",
+  "Rahul Kumar,9876543210,2,1",
+  "Priya Sharma,9876543211,1,0",
+  "Arun Raj,9876543212,3,2",
+  "Archana,9876543213,1,0",
 ].join("\r\n");
 const ticketLabels = {
   GENERATED: "Generated",
@@ -29,7 +31,7 @@ const resultColumns = [
   "Name",
   "Mobile Number",
   "Booking Reference",
-  "Event Date",
+  "Validity",
   "Ticket Status",
   "WhatsApp Status",
   "Actions",
@@ -268,7 +270,6 @@ export function BulkFreeTickets({ active }) {
         data.mobile,
         data.adults,
         data.kids,
-        data.eventDate,
         error,
       ]);
     downloadCsv(
@@ -284,8 +285,9 @@ export function BulkFreeTickets({ active }) {
       <section className="admin-card" aria-labelledby="bulk-upload-title">
         <h2 id="bulk-upload-title">Upload Customer CSV</h2>
         <p className="bulk-free-muted">
-          Upload a CSV with customer names, mobile numbers, adult and child
-          counts, and event dates. You can review the rows before generating tickets.
+          Upload a CSV file containing customer names, mobile numbers, adult counts,
+          and child counts. Each Special Invitation is valid for entry on either
+          December 5 or 6, 2026, for one day only.
         </p>
         <div className="bulk-free-upload">
           <div className="bulk-free-file">
@@ -346,7 +348,6 @@ export function BulkFreeTickets({ active }) {
                 <td>{data.mobile}</td>
                 <td>{data.adults}</td>
                 <td>{data.kids}</td>
-                <td>{data.eventDate}</td>
                 <td>
                   <span
                     className={`status status-${error ? "failed" : warning ? "pending_cash" : "paid"}`}
@@ -474,7 +475,7 @@ export function BulkFreeTickets({ active }) {
                     <td>{row.name}</td>
                     <td>{row.mobile}</td>
                     <td>{row.reference || "—"}</td>
-                    <td>{row.eventDate}</td>
+                    <td>{row.eventDate ?? bulkInvitationValidity}</td>
                     <td>
                       {ticketLabels[row.status]}
                       {row.errorDescription && (
@@ -622,7 +623,7 @@ export function BulkFreeTickets({ active }) {
             onChange={(event) => setAuthorized(event.target.checked)}
           />
           I confirm these recipients have opted in or otherwise authorized
-          WhatsApp ticket messages.
+          these Marketing invitations on WhatsApp.
         </label>
         <div className="bulk-free-actions">
           <button

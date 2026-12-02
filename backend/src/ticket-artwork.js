@@ -5,6 +5,8 @@ import sharp from "sharp";
 import QRCode from "qrcode";
 import PDFDocument from "pdfkit";
 import { EVENT_HOURS_LABEL } from "../../config/event-dates.js";
+import { bulkInvitationDates, bulkInvitationEntryNote } from "../../config/bulk-free-tickets.js";
+import { isEitherDayInvitation } from "./services.js";
 import { qrToken } from "./security.js";
 import { money } from "./pricing.js";
 
@@ -68,7 +70,8 @@ function text(
 export async function renderTicketPng(booking) {
   const ticket = booking.individualTicket;
   const pending = booking.status === "PENDING_CASH";
-  const date = new Intl.DateTimeFormat("en-IN", {
+  const eitherDay = isEitherDayInvitation(booking);
+  const date = eitherDay ? `Event Dates: ${bulkInvitationDates}` : new Intl.DateTimeFormat("en-IN", {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -119,7 +122,7 @@ export async function renderTicketPng(booking) {
       <path d="M0 910H860" stroke="${colors.line}" stroke-width="3" stroke-dasharray="12 9"/>
       <image href="${qr}" x="130" y="953" width="600" height="600"/>
       ${ticket ? text("One ticket admits one person.", 430, 1635, 25, { color: colors.muted }) : ""}
-      ${text(pending ? "Pay cash at the counter. Approval required before entry." : "Valid only for the selected date. No re-entry.", 430, ticket ? 1680 : 1657, 23, { color: pending ? colors.red : colors.muted })}
+      ${text(pending ? "Pay cash at the counter. Approval required before entry." : eitherDay ? bulkInvitationEntryNote : "Valid only for the selected date. No re-entry.", 430, ticket ? 1680 : 1657, 23, { color: pending ? colors.red : colors.muted })}
     </g>
   </svg>`;
   return sharp(Buffer.from(svg), { density: 144 })

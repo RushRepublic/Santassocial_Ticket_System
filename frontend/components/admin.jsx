@@ -1,4 +1,5 @@
 "use client";
+import { bulkInvitationDates, bulkInvitationValidity } from "../../config/bulk-free-tickets.js";
 import { EVENT_DATES, EVENT_DATE_LABEL } from "../../config/event-dates.js";
 import { Fragment, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -632,7 +633,7 @@ function Bookings({ compact = false }) {
                       </Link>
                     </td>
                     <td>
-                      {new Date(
+                      {b.eitherDayInvitation ? bulkInvitationValidity : new Date(
                         `${b.eventDate}T12:00:00+05:30`,
                       ).toLocaleDateString("en-IN", {
                         day: "numeric",
@@ -829,8 +830,20 @@ function BookingDetail({ id }) {
             <div className="admin-card">
               <h2>Booking details</h2>
               <dl className="detail-list">
-                <dt>Event day</dt>
-                <dd>{eventDate(b.eventDate)}</dd>
+                <dt>{b.eitherDayInvitation ? "Valid Dates" : "Event day"}</dt>
+                <dd>{b.eitherDayInvitation ? bulkInvitationDates : eventDate(b.eventDate)}</dd>
+                {b.eitherDayInvitation && (
+                  <>
+                    <dt>Entry Eligibility</dt>
+                    <dd>Either day — one day only</dd>
+                    {data.checkins[0] && (
+                      <>
+                        <dt>Actual Entry Date</dt>
+                        <dd>{eventDate(data.checkins[0].eventDate)}</dd>
+                      </>
+                    )}
+                  </>
+                )}
                 {b.method === "FREE" && (
                   <>
                     <dt>Ticket Type</dt>

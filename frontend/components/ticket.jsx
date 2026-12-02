@@ -1,4 +1,5 @@
 "use client";
+import { bulkInvitationDates, bulkInvitationEntryNote } from "../../config/bulk-free-tickets.js";
 import { EVENT_HOURS_LABEL } from "../../config/event-dates.js";
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
@@ -154,7 +155,7 @@ export function GroupTicket({ id }) {
       else if (navigator.share)
         await navigator.share({
           title: "Santa Social ticket",
-          text: `Santa Social · ${eventDate(booking.eventDate)} · ${booking.people} guests`,
+          text: `Santa Social · ${booking.eitherDayInvitation ? bulkInvitationDates : eventDate(booking.eventDate)} · ${booking.people} guests`,
           url,
         });
       else {
@@ -245,7 +246,7 @@ export function GroupTicket({ id }) {
                 <h2>{booking.name}</h2>
                 <p className="ticket-event-date">
                   <CalendarDays size={18} />
-                  {eventDate(booking.eventDate)}
+                  {booking.eitherDayInvitation ? `Event Dates: ${bulkInvitationDates}` : eventDate(booking.eventDate)}
                 </p>
                 <p>{EVENT_HOURS_LABEL}</p>
                 <p>
@@ -310,7 +311,9 @@ export function GroupTicket({ id }) {
                   )}
                   {booking.status === "PENDING_CASH"
                     ? "Pay cash at the counter. Approval required before entry."
-                    : "Valid only for the selected date. No re-entry."}
+                    : booking.eitherDayInvitation
+                      ? bulkInvitationEntryNote
+                      : "Valid only for the selected date. No re-entry."}
                 </small>
               </div>
             </article>

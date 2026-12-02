@@ -64,6 +64,7 @@ test("real-provider payment flow retains simulated OTP, disables fake settlement
     // Local contract test only: SQLite with a mocked gateway, never a real charge.
     const sql = new DatabaseSync(':memory:');
     sql.exec(readFileSync('migrations/001_initial.sql','utf8'));
+    sql.exec(readFileSync('migrations/005_either_day_bulk_invitations.sql','utf8'));
     const tx = {
       all: async (query, values=[]) => sql.prepare(query.replace(/ FOR UPDATE/g,'')).all(...values),
       run: async (query, values=[]) => ({changes:Number(sql.prepare(query.replace(/ FOR UPDATE/g,'')).run(...values).changes)}),

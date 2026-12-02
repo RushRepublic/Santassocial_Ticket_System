@@ -1,4 +1,5 @@
 import { BULK_FREE_HEADERS } from "../../config/bulk-free-tickets.js";
+import { EVENT_DATES } from "../../config/event-dates.js";
 import { freeTicketSchema } from "./free-ticket-schema.js";
 import { assertBookableDate, fail } from "./services.js";
 
@@ -14,6 +15,8 @@ export const bulkFreeLimits = {
   maxRows: limit("BULK_FREE_MAX_ROWS", 100, 1, 250),
   maxFieldLength: limit("BULK_FREE_MAX_FIELD_LENGTH", 160, 16, 512),
 };
+
+export const bulkFreeBookingSchema = freeTicketSchema.omit({ eventDate: true });
 
 export function parseBulkFreeCsv(bytes, fileName, limits = bulkFreeLimits) {
   if (!/^[^/\\\p{Cc}]{1,116}\.csv$/iu.test(fileName))
@@ -54,7 +57,7 @@ export function parseBulkFreeCsv(bytes, fileName, limits = bulkFreeLimits) {
         if (missing.length)
           fail(400, `Missing CSV columns: ${missing.join(", ")}.`);
         if (headers.length !== required.length)
-          fail(400, "Use exactly the five columns in the sample CSV.");
+          fail(400, "Use exactly the four columns: Name, Mobile Number, Adults, Kids.");
         order = required.map((header) => headers.indexOf(header));
       } else {
         if (rows.length >= limits.maxRows)
@@ -108,7 +111,7 @@ export function parseBulkFreeCsv(bytes, fileName, limits = bulkFreeLimits) {
   }
   if (quoted) fail(400, `Unclosed quoted field at row ${rowNumber}.`);
   finishRecord();
-  if (!order) fail(400, "The CSV must include the five required headers.");
+  if (!order) fail(400, "The CSV must include the four required headers.");
   if (!rows.length) fail(400, "The CSV has no customer rows.");
   return rows;
 }
@@ -116,7 +119,7 @@ export function parseBulkFreeCsv(bytes, fileName, limits = bulkFreeLimits) {
 const quantity = (value) => (/^\d{1,8}$/.test(value) ? Number(value) : value);
 
 export function normalizeBulkFreeRow(row, settings) {
-  const [name, rawMobile, adults, kids, eventDate] = row.fields;
+  const [name, rawMobile, adults, kids] = row.fields;
   const normalizedMobile = /^\+?[\d ()-]+$/.test(rawMobile)
     ? rawMobile
         .replace(/[ ()-]/g, "")
@@ -127,12 +130,11 @@ export function normalizeBulkFreeRow(row, settings) {
     mobile: normalizedMobile,
     adults: quantity(adults),
     kids: quantity(kids),
-    eventDate,
   };
-  const validation = freeTicketSchema.safeParse(data);
+  const validation = bulkFreeBookingSchema.safeParse(data);
   let error;
   if (row.columnCount !== BULK_FREE_HEADERS.length)
-    error = "This row must contain exactly five columns.";
+    error = "This row must contain exactly four columns.";
   else if (row.longField)
     error = "This row contains a field longer than the allowed limit.";
   else if (/[\p{Cc}]/u.test(name))
@@ -143,7 +145,6 @@ export function normalizeBulkFreeRow(row, settings) {
       mobile: "Enter a valid Indian mobile number.",
       adults: "Adults must be a whole number between 0 and 100.",
       kids: "Kids must be a whole number between 0 and 100.",
-      eventDate: "Use an event date in YYYY-MM-DD format.",
     };
     error = validation.error.issues
       .map(({ path }) => messages[path[0]])
@@ -168,7 +169,7 @@ export function normalizeBulkFreeRow(row, settings) {
 }
 
 export function validateBulkFreeBooking(data, settings) {
-  assertBookableDate(data.eventDate);
+  assertBookableDate(EVENT_DATES.at(-1));
   const guests = data.adults + data.kids;
   if (guests < 1 || guests > settings.maxGroup)
     fail(400, `Choose between 1 and ${settings.maxGroup} guests.`);
@@ -176,10 +177,9 @@ export function validateBulkFreeBooking(data, settings) {
     fail(400, "A supervising adult is required for children under five.");
 }
 
-export const bulkDuplicateKey = ({ name, mobile, adults, kids, eventDate }) => [
+export const bulkDuplicateKey = ({ name, mobile, adults, kids }) => [
   name.toLowerCase(),
   mobile,
   adults,
   kids,
-  eventDate,
 ];

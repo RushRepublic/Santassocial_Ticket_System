@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { bulkFreeNotificationType } from "../../config/bulk-free-tickets.js";
-import { bulkDuplicateKey, normalizeBulkFreeRow } from "./bulk-free-csv.js";
+import { EVENT_DATES } from "../../config/event-dates.js";
+import { BULK_FREE_HEADERS, bulkFreeNotificationType } from "../../config/bulk-free-tickets.js";
+import { bulkDuplicateKey, bulkFreeBookingSchema, normalizeBulkFreeRow } from "./bulk-free-csv.js";
 import {
   freeTicketIssuerEmail,
   freeTicketSchema,
@@ -30,10 +31,11 @@ async function hasMatchingBooking(db, data) {
     (
       await db.all(
         `SELECT id FROM bookings
-     WHERE LOWER(name) = ? AND mobile = ? AND adults = ? AND kids = ? AND eventDate = ?
+     WHERE LOWER(name) = ? AND mobile = ? AND adults = ? AND kids = ?
+       AND eventDate IN (${data.eventDate ? "?" : EVENT_DATES.map(() => "?").join(",")})
        AND status IN ('FREE','PAID','PENDING_PAYMENT','PENDING_CASH')
      LIMIT 1`,
-        bulkDuplicateKey(data),
+        [...bulkDuplicateKey(data), ...(data.eventDate ? [data.eventDate] : EVENT_DATES)],
       )
     ).length,
   );
@@ -44,7 +46,7 @@ async function reviewRows(db, input, event) {
   const fingerprint = hash(
     JSON.stringify(
       rows.map(({ data }, index) =>
-        input[index].longField || input[index].columnCount !== 5
+        input[index].longField || input[index].columnCount !== BULK_FREE_HEADERS.length
           ? input[index].fields
           : data,
       ),
@@ -163,15 +165,20 @@ export async function processBulkFreeTickets(db) {
             403,
             "The import issuer no longer has permission to issue special invitations.",
           );
-        const data = freeTicketSchema.parse(JSON.parse(row.payload));
+        const payload = JSON.parse(row.payload);
+        // Previously queued rows carry the selected date and retain their original rules.
+        const eitherDay = !Object.hasOwn(payload, "eventDate");
+        const data = eitherDay
+          ? bulkFreeBookingSchema.parse(payload)
+          : freeTicketSchema.parse(payload);
         if (!row.allowDuplicate && (await hasMatchingBooking(tx, data)))
           fail(409, duplicateWarning);
         const booking = await createComplimentaryBooking(
           { transaction: (work) => work(tx) },
-          data,
+          eitherDay ? { ...data, eventDate: EVENT_DATES[0] } : data,
           `bulk-free:${importId}:${rowNumber}`,
           issuerId,
-          { bulk: true },
+          { bulk: true, eitherDay },
         );
         await tx.run(
           "UPDATE bulk_free_rows SET bookingId = ?, status = 'GENERATED', errorDescription = NULL WHERE importId = ? AND rowNumber = ?",

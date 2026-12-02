@@ -170,10 +170,16 @@ The Mathu-only Bulk Special Invitations tab previews UTF-8 CSVs without retainin
 file or issuing tickets. Defaults are 64 KiB, 100 customer rows and 160 characters
 per input field. The three optional `BULK_FREE_MAX_*` settings in `.env.example`
 adjust these limits within the supported bounds. A single ticket still follows
-its existing flow.
+its existing date-specific flow.
+
+New bulk uploads use exactly `Name,Mobile Number,Adults,Kids`. The customer can
+present the same group QR on December 5 or 6, 2026. The first authorized
+approval records the actual IST event day and consumes the invitation. Before
+entry, the booking appears in Both days reporting. After entry it also appears
+under its actual day, and still counts once in the combined view.
 
 Mathu must confirm that every selected recipient has authorized WhatsApp
-delivery. Exact duplicates within one CSV are skipped. Matching existing
+delivery of these Marketing invitations. Exact duplicates within one CSV are skipped. Matching existing
 bookings are skipped by default and can be included after review. The same
 normalized list of rows in the same order returns its existing import even if
 renamed. To fix invalid rows or retry generation failures, upload the corrected
@@ -182,9 +188,12 @@ rows as a separate CSV and review any duplicate warnings.
 The database retains the structured import history and per-row outcome in
 `bulk_free_imports` and `bulk_free_rows`. Access is restricted to Mathu. The
 source CSV file is never stored, and exported results do not contain ticket
-bearers. The approved English Utility template `santa_social_bulk_free_ticket`
-uses six body variables in order: name, booking reference, selected event date,
-adults, children under five, and the full secure Group QR Ticket URL.
+bearers. New either-day invitations use the approved English (`en`) Marketing
+template `santa_social_special_invitation_any_day`. Its body receives customer name,
+booking reference, guest summary (for example, `2 Adults, 1 Child`), then the
+full secure Group QR Ticket URL. Historical bulk imports retain their selected
+date and the six-variable English Utility template `santa_social_bulk_free_ticket`
+for any outstanding jobs and retries.
 
 Tickets enter a durable generation queue, which resumes after a restart.
 WhatsApp messages are paced separately. An explicit AskEVA throttling rejection
@@ -203,8 +212,12 @@ from delivery, which the app has no verified callback for.
    Node.js and MySQL environment as the app, run
    `node backend/src/setup.js bulk-free-tickets`. This applies
    `backend/migrations/004_bulk_free_tickets.sql` and creates its indexes, without
-   running legacy booking backfills or seeding users. Do not run it against a
-   production database without approval.
+   running legacy booking backfills or seeding users. For a VPS that already has
+   the bulk tables, apply only `node backend/src/setup.js either-day-invitations`
+   (set `NODE_ENV=production DB_DRIVER=mysql` as in the site runtime). Run this
+   additive migration **before starting the new revision**. It applies
+   `backend/migrations/005_either_day_bulk_invitations.sql` and defaults all
+   older bookings to their original eligibility.
 3. Run `npm run build` for the release and restart the existing
    application using the usual VPS procedure. Check `/api/health` and sign in as
    Mathu to confirm the Bulk Special Invitations tab loads.

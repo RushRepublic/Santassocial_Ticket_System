@@ -2,7 +2,7 @@ import { receiptTickets } from "./individual-tickets.js";
 import { EVENT_DATES } from "../../config/event-dates.js";
 import { resolveLeadAttribution } from "../../config/lead-attribution.js";
 import { discoveryResponseLabel } from "../../config/discovery-sources.js";
-import { BULK_FREE_HEADERS, bulkCsvCell, bulkFreeNotificationType } from "../../config/bulk-free-tickets.js";
+import { BULK_FREE_HEADERS, bulkCsvCell, bulkFreeNotificationType, bulkInvitationValidity } from "../../config/bulk-free-tickets.js";
 import { bulkFreeLimits, parseBulkFreeCsv } from "./bulk-free-csv.js";
 import { bulkDeliveryAvailable } from "./bulk-free-delivery.js";
 import {
@@ -61,6 +61,7 @@ import {
   approveCash,
   inspectTicket,
   hasBookingQr,
+  isEitherDayInvitation,
   checkin,
   audit,
 } from "./services.js";
@@ -83,6 +84,11 @@ const bookingSchema = z.object({
 const requestKey = (req) =>
   z.string().min(16).max(100).parse(req.get("Idempotency-Key"));
 const bulkRoute = "/api/admin/free-tickets/bulk";
+
+// Unused either-day invitations belong only to the combined view.
+const reportingDate = (alias) => `CASE WHEN ${alias}.eitherDayInvitation = 1
+  THEN (SELECT c.eventDate FROM checkins c WHERE c.bookingId = ${alias}.id)
+  ELSE ${alias}.eventDate END`;
 
 function bookingAttribution(booking) {
   if (!["RAZORPAY", "CASH"].includes(booking.method)) return null;
@@ -812,7 +818,7 @@ export function createApp(
   });
   app.post(bulkRoute, requireFreeTicketIssuer, bulkUpload, async (req, res) => {
     if (req.get("X-WhatsApp-Authorized") !== "true")
-      fail(400, "Confirm that every recipient selected for generation has authorized WhatsApp ticket messages.");
+      fail(400, "Confirm that every recipient selected for generation has authorized these Marketing invitations on WhatsApp.");
     if (!bulkDeliveryAvailable())
       fail(503, "Bulk WhatsApp delivery requires the built-in AskEVA adapter.");
     const { rows, fileName } = readBulkCsv(req);
@@ -826,9 +832,9 @@ export function createApp(
   app.get(`${bulkRoute}/:id`, requireFreeTicketIssuer, async (req, res) => {
     const result = await bulkFreeImportResult(db, z.uuid().parse(param(req)));
     if (req.query.format === "csv") {
-      const headers = [...BULK_FREE_HEADERS, "Booking Reference", "Ticket Generation Status", "WhatsApp Status", "Error Description"];
+      const headers = [...BULK_FREE_HEADERS, "Event Date", "Booking Reference", "Ticket Generation Status", "WhatsApp Status", "Error Description"];
       const records = result.rows.map((row) => [
-        row.name, row.mobile, row.adults, row.kids, row.eventDate, row.reference,
+        row.name, row.mobile, row.adults, row.kids, row.eventDate ?? bulkInvitationValidity, row.reference,
         row.status, row.whatsappLabel, [row.errorDescription, row.whatsappError].filter(Boolean).join(" "),
       ]);
       return res.type("text/csv").attachment("santa-social-bulk-free-tickets.csv")
@@ -951,7 +957,7 @@ export function createApp(
     clauses.push(visibility.sql);
     values.push(...visibility.values);
     if (date !== "all") {
-      clauses.push("eventDate = ?");
+      clauses.push(`(${reportingDate("bookings")}) = ?`);
       values.push(date);
     }
     if (status !== "all") {
@@ -1023,7 +1029,7 @@ export function createApp(
         "NOT EXISTS (SELECT 1 FROM ticket_batches t WHERE t.bookingId = b.id) AS isGroupTicket " +
         "FROM bookings b JOIN payments p ON p.bookingId = b.id" +
         ` WHERE ${visibility.sql}` +
-        (date === "all" ? "" : " AND b.eventDate = ?"),
+        (date === "all" ? "" : ` AND (${reportingDate("b")}) = ?`),
       [...visibility.values, ...(date === "all" ? [] : [date])],
     );
     const sum = (rs, key) => rs.reduce((s, r) => s + Number(r[key]), 0);
@@ -1253,6 +1259,7 @@ export function createApp(
         kids: b.kids,
         people: b.people,
         eventDate: b.eventDate,
+        ...(isEitherDayInvitation(b) && { eitherDayInvitation: true }),
         amount: b.amount,
         method: b.method,
         status: b.status,

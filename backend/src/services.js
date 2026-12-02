@@ -1,6 +1,6 @@
 import { randomUUID, randomBytes } from "node:crypto";
 import { EVENT_DATES } from "../../config/event-dates.js";
-import { bulkFreeNotificationType } from "../../config/bulk-free-tickets.js";
+import { bulkInvitationDates, bulkFreeNotificationType } from "../../config/bulk-free-tickets.js";
 import {
   paymentDemo, production, config, usesAskevaConfirmedTicketTemplate,
 } from "./config.js";
@@ -82,10 +82,11 @@ export async function activate(tx, b, status = "PAID", { notify = true } = {}) {
 }
 export function publicBooking(b) {
   const {
-    ticketNonce, qrHash, gatewayOrderId, gatewayPaymentId, leadAttribution, ...safe
+    ticketNonce, qrHash, gatewayOrderId, gatewayPaymentId, leadAttribution, eitherDayInvitation, ...safe
   } = b;
   return {
     ...safe,
+    ...(isEitherDayInvitation(b) && { eitherDayInvitation: true }),
     ...savedBookingPricing(b),
     holdUntil: null,
     qrToken: hasBookingQr(b) ? qrToken(b) : null,
@@ -96,6 +97,8 @@ export function publicBooking(b) {
       false,
   };
 }
+export const isEitherDayInvitation = (b) =>
+  b.method === "FREE" && Number(b.eitherDayInvitation) === 1;
 export const hasBookingQr = (b) =>
   ["PAID", "FREE"].includes(b.status) ||
   (b.method === "CASH" && b.status === "PENDING_CASH");
@@ -132,12 +135,12 @@ export async function getBooking(db, id) {
 }
 export const complimentaryIssueAction = "COMPLIMENTARY_TICKET_ISSUED";
 
-export function createComplimentaryBooking(db, { mobile, ...input }, key, issuerId, { bulk = false } = {}) {
-  return createBooking(db, input, mobile, key, { savedAmount: 0, issuerId, bulk });
+export function createComplimentaryBooking(db, { mobile, ...input }, key, issuerId, { bulk = false, eitherDay = false } = {}) {
+  return createBooking(db, input, mobile, key, { savedAmount: 0, issuerId, bulk, eitherDay });
 }
 
 export async function createBooking(
-  db, input, mobile, key, { savedAmount, issuerId, publicCashDefault, leadAttribution, bulk = false } = {},
+  db, input, mobile, key, { savedAmount, issuerId, publicCashDefault, leadAttribution, bulk = false, eitherDay = false } = {},
 ) {
   if (!issuerId) assertBookableDate(input.eventDate);
   const fingerprint = hash(
@@ -164,7 +167,7 @@ export async function createBooking(
         "Cash at the counter is currently unavailable for new bookings. Please pay online.",
         { code: "PUBLIC_CASH_UNAVAILABLE" },
       );
-    if (issuerId) assertBookableDate(input.eventDate);
+    if (issuerId) assertBookableDate(eitherDay ? EVENT_DATES.at(-1) : input.eventDate);
     const people = input.adults + input.kids;
     if (people < 1 || people > e.maxGroup)
       fail(400, `Choose between 1 and ${e.maxGroup} guests.`);
@@ -199,6 +202,7 @@ export async function createBooking(
       createdAt: now(),
       updatedAt: now(),
     };
+    if (issuerId && bulk && eitherDay) b.eitherDayInvitation = 1;
     if (status === "PENDING_CASH") b.qrHash = hash(qrToken(b));
     if (leadAttribution && ["CASH", "RAZORPAY"].includes(b.method))
       b.leadAttribution = leadAttribution;
@@ -414,13 +418,19 @@ export function istCalendarDate(date = new Date()) {
     day: "2-digit",
   }).format(date);
 }
-export function eventToday() {
+export function eventToday(date = new Date()) {
   // A fixed date is permitted only for isolated local demo/test runs.
-  return paymentDemo && !production ? config.demoDate : istCalendarDate();
+  return paymentDemo && !production ? config.demoDate : istCalendarDate(date);
 }
-export function validateTicketDate(booking) {
-  const scanningDate = eventToday();
+export function validateTicketDate(booking, scanningDate = eventToday()) {
   const eventDay = EVENT_DATES.includes(scanningDate);
+  if (isEitherDayInvitation(booking)) {
+    if (eventDay) return;
+    throw new AppError(400, `This Special Invitation is valid for one entry on ${bulkInvitationDates}.`, {
+      code: "NOT_EVENT_DAY",
+      scanningDate,
+    });
+  }
   if (eventDay && booking.eventDate === scanningDate) return;
   const label = (date) =>
     new Intl.DateTimeFormat("en-US", {
@@ -441,7 +451,7 @@ export function validateTicketDate(booking) {
     scanningDate,
   });
 }
-export async function inspectTicket(db, token) {
+export async function inspectTicket(db, token, scanningDate = eventToday()) {
   const individual = await inspectIndividual(db, token);
   if (individual) return individual;
   const b = (
@@ -468,11 +478,12 @@ export async function inspectTicket(db, token) {
       "TEST PAYMENT: This simulated online ticket is not valid for admission.",
     );
   if (!hasBookingQr(b)) fail(403, "PAYMENT PENDING: Entry is not permitted.");
-  validateTicketDate(b);
+  const eitherDay = isEitherDayInvitation(b);
+  if (!eitherDay || !b.checkedInAt) validateTicketDate(b, scanningDate);
   if (b.checkedInAt) {
     const entry = (
       await db.all(
-        "SELECT adults, kids, people FROM checkins WHERE bookingId = ?",
+        "SELECT adults, kids, people, eventDate FROM checkins WHERE bookingId = ?",
         [b.id],
       )
     )[0];
@@ -483,6 +494,7 @@ export async function inspectTicket(db, token) {
         code: "ALREADY_CHECKED_IN",
         reference: b.reference,
         approvedAt: b.checkedInAt,
+        ...(eitherDay && { eitherDayInvitation: true, actualEntryDate: entry?.eventDate }),
         adults: entry?.adults ?? b.adults,
         kids: entry?.kids ?? b.kids,
         people: entry?.people ?? b.people,
@@ -510,6 +522,8 @@ export async function checkin(
     return checkinIndividual(db, token, userId, key, amountReceived);
   return db.transaction(async (tx) => {
     await lockEvent(tx);
+    const at = now();
+    const scanningDate = eventToday(new Date(at));
     const previous = (
       await tx.all("SELECT * FROM checkins WHERE idempotencyKey = ?", [key])
     )[0];
@@ -517,10 +531,12 @@ export async function checkin(
       const b = await getBooking(tx, previous.bookingId);
       if (b.qrHash !== hash(token) || previous.staffId !== userId)
         fail(409, "Idempotency key already used.");
-      validateTicketDate(b);
+      if (isEitherDayInvitation(b) && previous.eventDate !== scanningDate)
+        await inspectTicket(tx, token, scanningDate);
+      validateTicketDate(b, scanningDate);
       return previous;
     }
-    const b = await inspectTicket(tx, token);
+    const b = await inspectTicket(tx, token, scanningDate);
     if (b.status === "PENDING_CASH" && b.method === "CASH") {
       const collector = (
         await tx.all("SELECT role FROM users WHERE id = ? AND active = 1", [
@@ -539,7 +555,6 @@ export async function checkin(
         "This ticket does not require cash collection. Scan it again to check its current status.",
       );
     }
-    const at = now();
     const result = await tx.run(
       "UPDATE bookings SET checkedInAt = ?, updatedAt = ? WHERE id = ? AND checkedInAt IS NULL",
       [at, at, b.id],
@@ -549,7 +564,7 @@ export async function checkin(
       id: randomUUID(),
       bookingId: b.id,
       staffId: userId,
-      eventDate: b.eventDate,
+      eventDate: isEitherDayInvitation(b) ? scanningDate : b.eventDate,
       adults: b.adults,
       kids: b.kids,
       people: b.people,

@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   LayoutDashboard,
 } from "lucide-react";
+import { bulkInvitationDates } from "../../config/bulk-free-tickets.js";
 import { api, post, eventDate, dateTime, money } from "@/lib/api";
 import { useStaffSession, notifyStaffLogout } from "@/lib/use-staff-session";
 import { Wordmark, Loading, DemoBanner } from "./common";
@@ -335,7 +336,14 @@ export function Scanner({ history = false }) {
                 <p>
                   {result.ticket ? result.reference : `Booking ID: ${result.reference}`}
                 </p>
-                <p>{eventDate(result.eventDate)}</p>
+                {result.eitherDayInvitation ? (
+                  <>
+                    <p>Ticket Type: Special Invitation</p>
+                    <p>Valid Dates: {bulkInvitationDates}</p>
+                    <p>Entry Rule: Either date — one day only</p>
+                    <p>Status: Eligible</p>
+                  </>
+                ) : <p>{eventDate(result.eventDate)}</p>}
                 <p>
                   {result.mobile}
                   {result.email ? ` · ${result.email}` : ""}
@@ -466,7 +474,16 @@ export function Scanner({ history = false }) {
                   <>
                     <h2>Already Approved</h2>
                     <p>Booking ID: {dateError.reference}</p>
-                    <p>Entry Status: Approved</p>
+                    {dateError.eitherDayInvitation ? (
+                      <>
+                        <p>Ticket Type: Special Invitation</p>
+                        <p>Valid Dates: {bulkInvitationDates}</p>
+                        <p>Status: Already Used</p>
+                        {dateError.actualEntryDate && (
+                          <p>Actual Entry Date: {eventDate(dateError.actualEntryDate)}</p>
+                        )}
+                      </>
+                    ) : <p>Entry Status: Approved</p>}
                     <p>Approved At: {dateTime(dateError.approvedAt)}</p>
                     <ScannerCounts counts={dateError} entered />
                   </>

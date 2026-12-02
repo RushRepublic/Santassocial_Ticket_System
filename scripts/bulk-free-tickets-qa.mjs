@@ -75,7 +75,7 @@ try {
   const sampleDownload = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download Sample CSV" }).click();
   expect(await readFile(await (await sampleDownload).path(), "utf8")).toMatch(
-    /^\uFEFFName,Mobile Number,Adults,Kids,Event Date\r\nRahul Kumar/,
+    /^\uFEFFName,Mobile Number,Adults,Kids\r\nRahul Kumar/,
   );
   await upload.setInputFiles({
     name: "invalid.xlsx",
@@ -92,14 +92,15 @@ try {
     mimeType: "text/csv",
     buffer: Buffer.from(
       [
-        "\uFEFFName,Mobile Number,Adults,Kids,Event Date",
-        '"Sample, One",+91 98765 43210,2,1,2026-12-05',
-        "Sample Two,9876543211,1,0,2026-12-06",
-        "Invalid Guest,123,1,0,2026-12-06",
+        "\uFEFFName,Mobile Number,Adults,Kids",
+        '"Sample, One",+91 98765 43210,2,1',
+        "Sample Two,9876543211,1,0",
+        "Invalid Guest,123,1,0",
       ].join("\r\n"),
     ),
   });
   const preview = page.getByRole("region", { name: "CSV preview rows" });
+  await expect(preview.getByRole("columnheader", { name: "Event Date" })).toHaveCount(0);
   await expect(preview.getByRole("row").nth(1)).toContainText("Sample, One");
   await expect(preview.getByRole("row").nth(3)).toContainText(
     "Enter a valid Indian mobile",
@@ -185,6 +186,8 @@ try {
   await expect(ticket.locator(".ticket-status")).toHaveText("Special Invitation");
   await expect(ticket.locator(".ticket-body > .eyebrow + h2")).toHaveText("Sample, One");
   await expect(ticket.getByRole("heading", { name: /group ticket/i })).toHaveCount(0);
+  await expect(ticket.getByText("Event Dates: December 5 & 6, 2026")).toBeVisible();
+  await expect(ticket.getByText("Valid for entry on either event day — one day only.")).toBeVisible();
   await ticket.close();
   await single.click();
   await page.getByLabel("Full Name").fill("Single QA Guest");

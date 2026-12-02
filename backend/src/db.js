@@ -146,9 +146,15 @@ export async function migrateBulkFreeTickets(db) {
   ]);
 }
 
+export async function migrateEitherDayInvitations(db) {
+  const [sql] = readTables("005_either_day_bulk_invitations.sql");
+  await addColumn(db, "bookings", "eitherDayInvitation", sql);
+}
+
 export async function migrate(db) {
   await createTables(db, tables);
   await migrateBulkFreeTickets(db);
+  await migrateEitherDayInvitations(db);
   await addColumn(
     db, "bookings", "discoverySource",
     "ALTER TABLE bookings ADD COLUMN discoverySource VARCHAR(20) NULL",
