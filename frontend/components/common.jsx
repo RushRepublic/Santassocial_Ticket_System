@@ -22,7 +22,7 @@ export function Header({ overlay = false }) {
   return (
     <header className={`site-header ${overlay ? "overlay" : ""}`}>
       <Link href="/" aria-label="Santa Social booking form">
-        <Wordmark />
+        <Wordmark variant="white" />
       </Link>
     </header>
   );

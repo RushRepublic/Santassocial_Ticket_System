@@ -2,7 +2,7 @@
 
 ## Approved 9th Edition logo update
 
-The public header uses the owner-supplied red PNG on a cream band. Staff screens, ticket headers and ticket exports use the supplied white PNG on their existing dark backgrounds. Both files are in `frontend/public/brand/`. Preserve their aspect ratio, transparency and edition line. Browser icons use their existing separate assets.
+The public header uses the supplied white PNG over the original Santa Social red. Staff screens, ticket headers and ticket exports use the same white PNG on their existing dark backgrounds. The supplied PNG variants are in `frontend/public/brand/`. Preserve their aspect ratio, transparency and edition line. Browser icons use their existing separate assets.
 
 Current customer entry: `/` serves the existing Book Tickets form directly; `/register` redirects to it. The promotional homepage implementation has been removed. The form's CSS, typography, images, spacing and responsive layout are unchanged. The reference-homepage analysis below records original design provenance, not the current customer navigation.
 

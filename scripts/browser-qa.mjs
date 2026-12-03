@@ -407,10 +407,16 @@ try {
   );
   if (
     (await page
-      .locator('.wordmark img[src="/brand/santa-social-9th-edition-red.png"]')
+      .locator('.site-header .wordmark img[src="/brand/santa-social-9th-edition-white.png"]')
       .count()) !== 1
   )
     throw Error("The supplied brand logo is missing from the public header.");
+  if (
+    (await page.locator(".site-header").evaluate(
+      (header) => getComputedStyle(header).backgroundColor,
+    )) !== "rgb(138, 29, 35)"
+  )
+    throw Error("The public header must use the solid Santa Social red.");
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all(
