@@ -307,6 +307,20 @@ test("bulk import end to end persists results, uses Mathu access, rolls back row
     assert.equal((await counts("all")).totalBookings, 4);
     assert.equal((await counts("2026-12-05")).totalBookings, 2);
     assert.equal((await counts("2026-12-06")).totalBookings, 0);
+    config.demoDate = "2026-12-04";
+    const warning = "This Special Invitation is valid for entry on either 5 or 6 December 2026 (one day only).";
+    for (const cookie of [issuer, gate]) {
+      const { body } = await post("/api/scanner/verify", cookie)
+        .send({ token: qrToken(rahul) }).expect(400);
+      assert.equal(body.error, warning);
+      assert.equal(body.details.code, "NOT_EVENT_DAY");
+    }
+    assert.equal((await approve(rahul).expect(400)).body.error, warning);
+    const { body: singleWarning } = await post("/api/scanner/verify", gate)
+      .send({ token: singleExisting.qrToken }).expect(400);
+    assert.equal(singleWarning.details.eventDate, "2026-12-05");
+    assert.notEqual(singleWarning.error, warning);
+    config.demoDate = "2026-12-05";
     assert.equal((await scan(rahul, 200)).body.eitherDayInvitation, true);
     await post("/api/scanner/verify", gate).send({ token: `ss_${"a".repeat(64)}` }).expect(404);
     await approve(rahul, randomUUID(), { amountReceived: 0 }).expect(409);
@@ -317,7 +331,10 @@ test("bulk import end to end persists results, uses Mathu access, rolls back row
     assert.equal(approvals.find((res) => res.status === 200).body.eventDate, "2026-12-05");
     await scan(rahul, 409);
     config.demoDate = "2026-12-07";
-    await scan(priya, 400);
+    assert.equal(
+      (await scan(priya, 400)).body.error,
+      "This Special Invitation is valid for one entry on December 5 & 6, 2026.",
+    );
     await approve(priya).expect(400);
     config.demoDate = "2026-12-06";
     await approve(rahul, key).expect(409);

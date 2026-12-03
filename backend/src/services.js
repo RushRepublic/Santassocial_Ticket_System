@@ -426,7 +426,10 @@ export function validateTicketDate(booking, scanningDate = eventToday()) {
   const eventDay = EVENT_DATES.includes(scanningDate);
   if (isEitherDayInvitation(booking)) {
     if (eventDay) return;
-    throw new AppError(400, `This Special Invitation is valid for one entry on ${bulkInvitationDates}.`, {
+    const message = scanningDate < EVENT_DATES[0]
+      ? "This Special Invitation is valid for entry on either 5 or 6 December 2026 (one day only)."
+      : `This Special Invitation is valid for one entry on ${bulkInvitationDates}.`;
+    throw new AppError(400, message, {
       code: "NOT_EVENT_DAY",
       scanningDate,
     });
