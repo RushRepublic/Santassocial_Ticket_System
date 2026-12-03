@@ -101,6 +101,18 @@ function bookingAttribution(booking) {
   return { source: "Unknown", method: "unknown" };
 }
 
+function isLinktreeSource(source) {
+  let host = source.toLowerCase();
+  if (/^https?:\/\//.test(host)) {
+    try {
+      host = new URL(source).hostname;
+    } catch {
+      return false;
+    }
+  }
+  return ["linktr.ee", "www.linktr.ee"].includes(host.replace(/\.$/, ""));
+}
+
 const attributionColumns = [
   "Lead Source", "UTM Medium", "UTM Campaign", "UTM Content", "UTM Term",
 ];
@@ -1058,6 +1070,7 @@ export function createApp(
         confirmedBookingIds.add(booking.id);
     }
     const sourceCounts = new Map();
+    const instagramGroups = new Map();
     const countedBookings = new Set();
     for (const booking of captured) {
       if (
@@ -1069,9 +1082,24 @@ export function createApp(
       const attribution = bookingAttribution(booking);
       if (!attribution) continue;
       const label = typeof attribution.source === "string" ? attribution.source.trim() : "";
-      const source = label === "Direct" ? "Direct Website" : label || "Unknown";
+      const linktree = isLinktreeSource(label);
+      const source = linktree || label.toLowerCase() === "instagram"
+        ? "Instagram"
+        : label === "Direct" ? "Direct Website" : label || "Unknown";
       countedBookings.add(booking.id);
       sourceCounts.set(source, (sourceCounts.get(source) ?? 0) + 1);
+      if (source === "Instagram") {
+        const campaign = typeof attribution.utm?.campaign === "string"
+          ? attribution.utm.campaign.replace(/\s+/g, " ").trim()
+          : "";
+        const key = linktree ? "linktree" : campaign ? `campaign:${campaign.toLowerCase()}` : "unspecified";
+        const group = instagramGroups.get(key) ?? {
+          label: linktree ? "Linktree" : campaign || "Instagram — Campaign Not Specified",
+          count: 0,
+        };
+        group.count++;
+        instagramGroups.set(key, group);
+      }
     }
     res.json({
       bookings: rows.length,
@@ -1100,6 +1128,8 @@ export function createApp(
         source,
         bookings,
       })).sort((a, b) => b.bookings - a.bookings || a.source.localeCompare(b.source, "en")),
+      instagramBreakdown: Array.from(instagramGroups, ([key, group]) => ({ key, ...group }))
+        .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "en")),
       discoverySources: Array.from(discoveryCounts, ([label, count]) => ({
         label,
         count,

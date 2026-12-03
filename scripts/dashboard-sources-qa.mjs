@@ -14,6 +14,17 @@ const totals = {
   "2026-12-05": [source("Instagram", 1)],
   "2026-12-06": [],
 };
+const longCampaign = "<img src=x onerror=alert(1)>" + "A".repeat(120);
+const instagramBreakdown = {
+  all: [
+    { key: "campaign:fixture", label: longCampaign, count: 1 },
+    { key: "linktree", label: "Linktree", count: 1 },
+  ],
+  "2026-12-05": [
+    { key: "unspecified", label: "Instagram — Campaign Not Specified", count: 1 },
+  ],
+  "2026-12-06": [],
+};
 const bookingCounts = {
   all: { confirmedBookings: 4, totalBookings: 7 },
   "2026-12-05": { confirmedBookings: 4, totalBookings: 6 },
@@ -65,6 +76,7 @@ try {
         cashRevenue: 0, onlineRevenue: 90200, entered: 0, groupTickets: 4,
         approvedGroupEntries: 0, pendingCash: 0, notificationFailures: 0,
         sources: totals[date],
+        instagramBreakdown: instagramBreakdown[date],
         discoverySources: discovery[date],
         discoveryTotal: discovery[date].reduce((sum, row) => sum + row.count, 0),
         ...bookingCounts[date],
@@ -74,6 +86,9 @@ try {
   });
   await page.goto(origin + "/admin/dashboard");
   const card = page.getByRole("region", { name: "Source", exact: true });
+  const sourceList = card.locator(":scope > dl");
+  const instagram = card.getByRole("button", { name: "Instagram", exact: true });
+  const breakdown = card.getByRole("region", { name: "Instagram Campaign Breakdown" });
   const discoveryCard = page.getByRole("region", { name: "How did you hear about us?" });
   const pie = discoveryCard.locator(".discovery-pie");
   const details = discoveryCard.getByRole("status");
@@ -86,8 +101,19 @@ try {
   const adults = guestCard.locator(".stat-adult-count");
   await expect(bookingValue).toHaveText("4 / 7");
   await expect(bookingsCard.locator("small")).toHaveText("4 group QR tickets issued");
-  await expect(card.locator("dt")).toHaveText(["Instagram", longLabel, "Pre-Integration"]);
-  await expect(card.locator("dd")).toHaveText(["2", "1", "1"]);
+  await expect(sourceList.locator("dt")).toHaveText(["Instagram", longLabel, "Pre-Integration"]);
+  await expect(sourceList.locator("dd")).toHaveText(["2", "1", "1"]);
+  await expect(instagram).toHaveAttribute("aria-expanded", "false");
+  await instagram.focus();
+  await instagram.press("Enter");
+  await expect(instagram).toHaveAttribute("aria-expanded", "true");
+  await expect(breakdown.locator("dt")).toHaveText([longCampaign, "Linktree", "Total Instagram bookings"]);
+  await expect(breakdown.locator("dd")).toHaveText(["1", "1", "2"]);
+  await expect(breakdown.locator("img")).toHaveCount(0);
+  await instagram.press("Space");
+  await expect(breakdown).toBeHidden();
+  await instagram.click();
+  await expect(breakdown).toBeVisible();
   await expect(discoveryCard.locator(".discovery-total")).toHaveText("Total bookings 7");
   await expect(discoveryCard.getByRole("button")).toHaveText([
     "Instagram4 bookings (57.1%)",
@@ -113,7 +139,7 @@ try {
     "7", "₹902", "4 / 7", "0", "0",
   ]);
   await expect(adults).toHaveText("6 adults");
-  await expect(adults).toHaveCSS("color", "rgb(21, 53, 30)");
+  await expect(adults).toHaveCSS("color", "rgb(138, 29, 35)");
   await expect(adults).toHaveCSS("font-weight", "600");
   await expect(guestCard.locator("small")).toHaveText("6 adults · 1 kids");
   expect(await adults.evaluate((element) => {
@@ -189,6 +215,8 @@ try {
   );
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(card).toHaveText(/No lead source data available yet\./);
+  await expect(card).toContainText("No Instagram campaign data available.");
+  await expect(breakdown).toBeHidden();
   await expect(discoveryCard).toContainText("No customer discovery data available yet.");
   await expect(discoveryCard).toContainText("1 booking not specified");
   await expect(pie).toHaveCount(0);
@@ -208,8 +236,12 @@ try {
 
   delayDayOne = false;
   await date("Dec 5").click();
-  await expect(card.locator("dt")).toHaveText(["Instagram"]);
-  await expect(card.locator("dd")).toHaveText(["1"]);
+  await expect(sourceList.locator("dt")).toHaveText(["Instagram"]);
+  await expect(sourceList.locator("dd")).toHaveText(["1"]);
+  await expect(instagram).toHaveAttribute("aria-expanded", "false");
+  await instagram.click();
+  await expect(breakdown.locator("dt")).toHaveText(["Instagram — Campaign Not Specified", "Total Instagram bookings"]);
+  await expect(breakdown.locator("dd")).toHaveText(["1", "1"]);
   await expect(bookingValue).toHaveText("4 / 6");
   await expect(adults).toHaveText("4 adults");
   await expect(pie.locator("path")).toHaveCount(2);
@@ -219,7 +251,8 @@ try {
     "Friends & Referrals2 bookings (33.3%)",
   ]);
   await date("Both days").click();
-  await expect(card.locator("dd")).toHaveText(["2", "1", "1"]);
+  await expect(sourceList.locator("dd")).toHaveText(["2", "1", "1"]);
+  await expect(breakdown).toBeHidden();
   await expect(bookingValue).toHaveText("4 / 7");
   await expect(discoveryCard.locator(".discovery-total")).toHaveText("Total bookings 7");
   await expect(adults).toHaveText("6 adults");

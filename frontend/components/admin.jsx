@@ -22,6 +22,7 @@ import {
   Menu,
   Settings,
   BarChart3,
+  ChevronDown,
 } from "lucide-react";
 import { api, post, money, dateTime, eventDate } from "@/lib/api";
 import { discoverySources } from "@/lib/discovery-source";
@@ -439,7 +440,7 @@ function DashboardStatistics({ date }) {
             </div>
           </div>
           <div className="overview-analytics">
-            <SourceCard sources={data.sources ?? []} />
+            <SourceCard sources={data.sources ?? []} instagramBreakdown={data.instagramBreakdown ?? []} />
             <DiscoveryChart
               sources={data.discoverySources ?? []}
               total={data.discoveryTotal ?? 0}
@@ -451,7 +452,9 @@ function DashboardStatistics({ date }) {
   );
 }
 
-function SourceCard({ sources }) {
+function SourceCard({ sources, instagramBreakdown }) {
+  const [expanded, setExpanded] = useState(false);
+  const instagram = sources.find(({ source }) => source === "Instagram");
   return (
     <section className="admin-card source-card" aria-labelledby="source-heading">
       <div className="card-heading">
@@ -469,7 +472,19 @@ function SourceCard({ sources }) {
           <dl>
             {sources.map(({ source, bookings }) => (
               <div className="source-columns" key={source}>
-                <dt>{source === "Unknown" ? "Pre-Integration" : source}</dt>
+                <dt>
+                  {source === "Instagram" ? (
+                    <button
+                      className="source-toggle"
+                      type="button"
+                      aria-expanded={expanded}
+                      aria-controls="instagram-breakdown"
+                      onClick={() => setExpanded(!expanded)}
+                    >
+                      Instagram <ChevronDown size={16} aria-hidden="true" />
+                    </button>
+                  ) : source === "Unknown" ? "Pre-Integration" : source}
+                </dt>
                 <dd aria-label={`${bookings} ${bookings === 1 ? "booking" : "bookings"}`}>
                   {bookings.toLocaleString("en-IN")}
                 </dd>
@@ -477,6 +492,41 @@ function SourceCard({ sources }) {
             ))}
           </dl>
         </>
+      )}
+      {instagram ? (
+        <section
+          className="source-breakdown"
+          id="instagram-breakdown"
+          aria-labelledby="instagram-breakdown-title"
+          hidden={!expanded}
+        >
+          <h3 id="instagram-breakdown-title">Instagram Campaign Breakdown</h3>
+          <p>Linktree referrals are grouped under Instagram for reporting.</p>
+          {instagramBreakdown.length ? (
+            <>
+              <div className="source-columns" aria-hidden="true">
+                <span>Campaign / Channel</span>
+                <span>Bookings</span>
+              </div>
+              <dl>
+                {instagramBreakdown.map(({ key, label, count }) => (
+                  <div className="source-columns" key={key}>
+                    <dt>{label}</dt>
+                    <dd>{count.toLocaleString("en-IN")}</dd>
+                  </div>
+                ))}
+                <div className="source-columns">
+                  <dt><strong>Total Instagram bookings</strong></dt>
+                  <dd>{instagram.bookings.toLocaleString("en-IN")}</dd>
+                </div>
+              </dl>
+            </>
+          ) : (
+            <p>No Instagram campaign data available.</p>
+          )}
+        </section>
+      ) : (
+        <p className="source-empty">No Instagram campaign data available.</p>
       )}
     </section>
   );

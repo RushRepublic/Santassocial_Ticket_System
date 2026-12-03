@@ -2168,6 +2168,45 @@ input::placeholder {
 .source-columns > :last-child {
   text-align: right;
 }
+.source-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--red);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.source-toggle:hover {
+  text-decoration: underline;
+}
+.source-toggle:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 3px;
+}
+.source-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.source-breakdown,
+.source-empty {
+  margin-top: var(--space-3);
+}
+.source-breakdown {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--cream);
+}
+.source-breakdown > p,
+.source-breakdown > .source-columns,
+.source-empty {
+  font-size: 14px;
+  color: var(--muted);
+}
 .overview-analytics {
   display: grid;
   gap: var(--space-4);
