@@ -236,7 +236,7 @@ a.button,
   display: flex;
 }
 .site-header .wordmark {
-  width: clamp(140px, 22vw, 176px);
+  width: clamp(124px, 20vw, 154px);
   min-height: 0;
 }
 .site-header.overlay {
@@ -1879,6 +1879,9 @@ input::placeholder {
 }
 .admin-sidebar > a {
   text-align: center;
+}
+.admin-sidebar .wordmark {
+  width: 116px;
 }
 .admin-sidebar > .eyebrow {
   font-size: 14px;
