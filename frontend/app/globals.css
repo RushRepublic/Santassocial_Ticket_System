@@ -2119,7 +2119,7 @@ input::placeholder {
   color: var(--muted);
 }
 .stat-card .stat-adult-count {
-  color: var(--green);
+  color: var(--red);
   font-weight: 600;
 }
 .admin-card {
