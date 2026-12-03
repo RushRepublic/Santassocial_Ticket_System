@@ -402,12 +402,12 @@ try {
   await page.waitForFunction(() =>
     [...document.querySelectorAll(".wordmark img")].every(
       (img) =>
-        img.complete && img.naturalWidth === 1328 && img.naturalHeight === 1184,
+        img.complete && img.naturalWidth === 1500 && img.naturalHeight === 673,
     ),
   );
   if (
     (await page
-      .locator('.wordmark img[src="/brand/santa-social-9th-edition.png"]')
+      .locator('.wordmark img[src="/brand/santa-social-9th-edition-red.jpg"]')
       .count()) !== 1
   )
     throw Error("The supplied brand logo is missing from the public header.");

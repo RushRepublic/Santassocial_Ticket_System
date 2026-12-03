@@ -2,7 +2,7 @@
 
 ## Approved 9th Edition logo update
 
-The owner supplied the exact current artwork as root `santa.png`. The app uses byte-identical copies at `frontend/public/brand/santa-social-9th-edition.png`, `backend/assets/santa-social-9th-edition.png` and `frontend/app/icon.png`. This replaces the earlier text fallback in public/customer, admin, scanner and ticket screens and in browser/server PDF exports. Preserve the artwork's full aspect ratio and existing background; do not reconstruct the logo from text or use the legacy 8th Edition mark. Booking form styling remains intact; only logo rendering and its responsive sizing are updated.
+The public, admin, scanner and ticket screens use the owner-supplied red artwork at `frontend/public/brand/santa-social-9th-edition-red.jpg`. The ticket PNG and PDF renderer reads the same file. Preserve the artwork's full aspect ratio, white background and edition line. Browser icons use their existing separate assets.
 
 Current customer entry: `/` serves the existing Book Tickets form directly; `/register` redirects to it. The promotional homepage implementation has been removed. The form's CSS, typography, images, spacing and responsive layout are unchanged. The reference-homepage analysis below records original design provenance, not the current customer navigation.
 

@@ -37,6 +37,20 @@ for (const [method, status] of [
     // Sample the clear red header, rather than accepting a QR-only image.
     const index = (40 * info.width + info.width / 2) * 4;
     assert.deepEqual([...data.subarray(index, index + 3)], [138, 29, 35]);
+    const pixel = (x, y) => (y * info.width + x) * 4;
+    assert.deepEqual([...data.subarray(pixel(645, 108), pixel(645, 108) + 3)], [255, 255, 255]);
+    const countLogoPixels = (top, bottom, matches) => {
+      let count = 0;
+      for (let y = top; y < bottom; y++) {
+        for (let x = 462; x < 828; x++) {
+          const offset = pixel(x, y);
+          if (matches(data[offset], data[offset + 1], data[offset + 2])) count++;
+        }
+      }
+      return count;
+    };
+    assert.ok(countLogoPixels(127, 245, (r, g, b) => r > 165 && g < 60 && b < 60) > 1000);
+    assert.ok(countLogoPixels(266, 292, (r, g, b) => r < 90 && g < 90 && b < 90) > 100);
     const decoded = jsQR(new Uint8ClampedArray(data), info.width, info.height);
     assert.equal(decoded?.data, qrToken(booking));
   });

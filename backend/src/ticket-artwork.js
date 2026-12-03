@@ -11,7 +11,7 @@ import { qrToken } from "./security.js";
 import { money } from "./pricing.js";
 
 const logo = readFileSync(
-  new URL("../assets/santa-social-9th-edition.png", import.meta.url),
+  new URL("../../frontend/public/brand/santa-social-9th-edition-red.jpg", import.meta.url),
 ).toString("base64");
 const fonts = {
   regular: openSync(
@@ -97,7 +97,8 @@ export async function renderTicketPng(booking) {
     <defs><clipPath id="card"><rect width="860" height="1740" rx="22"/></clipPath></defs>
     <g clip-path="url(#card)">
       <rect width="860" height="280" fill="${colors.red}"/>
-      <image href="data:image/png;base64,${logo}" x="325" y="48" width="210" height="187"/>
+      <rect x="295" y="67" width="270" height="146" rx="8" fill="white"/>
+      <image href="data:image/jpeg;base64,${logo}" x="308" y="80" width="244" height="120"/>
       ${booking.demo ? `<rect y="280" width="860" height="60" fill="#f9e8bf"/>${text("DEMO ONLY · NOT VALID FOR ADMISSION", 430, 319, 22, { color: "#775c22" })}` : ""}
       ${text(ticket?.number || booking.reference, 430, 395, 24, { color: colors.red })}
       ${text(booking.name, 430, 477, 64, { bold: true })}

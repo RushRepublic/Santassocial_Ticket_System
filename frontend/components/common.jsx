@@ -10,10 +10,10 @@ export function Wordmark({ large = false }) {
   return (
     <span className={`wordmark ${large ? "wordmark-large" : ""}`}>
       <img
-        src="/brand/santa-social-9th-edition.png"
+        src="/brand/santa-social-9th-edition-red.jpg"
         alt="Santa’s Social — 9th Edition"
-        width={1328}
-        height={1184}
+        width={1500}
+        height={673}
       />
     </span>
   );

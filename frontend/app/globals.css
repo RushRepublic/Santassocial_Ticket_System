@@ -208,6 +208,7 @@ a.button,
   align-items: center;
   justify-content: center;
   width: 90px;
+  aspect-ratio: 1328 / 1184;
   flex-shrink: 0;
   line-height: 0;
 }
@@ -216,6 +217,9 @@ a.button,
   width: 100%;
   height: auto;
   object-fit: contain;
+  padding: 6px;
+  background: #fff;
+  border-radius: 4px;
 }
 .wordmark-large {
   width: 180px;
