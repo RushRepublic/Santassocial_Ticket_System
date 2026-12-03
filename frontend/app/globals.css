@@ -207,8 +207,8 @@ a.button,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 90px;
-  aspect-ratio: 1328 / 1184;
+  width: 132px;
+  min-height: 80px;
   flex-shrink: 0;
   line-height: 0;
 }
@@ -217,16 +217,14 @@ a.button,
   width: 100%;
   height: auto;
   object-fit: contain;
-  padding: 6px;
-  background: #fff;
-  border-radius: 4px;
 }
 .wordmark-large {
   width: 180px;
 }
 .site-header {
   height: 112px;
-  background: var(--red);
+  background: var(--cream);
+  box-shadow: inset 0 -4px var(--red);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -237,6 +235,10 @@ a.button,
 }
 .site-header > a {
   display: flex;
+}
+.site-header .wordmark {
+  width: clamp(140px, 22vw, 176px);
+  min-height: 0;
 }
 .site-header.overlay {
   position: absolute;
@@ -1614,7 +1616,8 @@ input::placeholder {
   letter-spacing: 2px;
 }
 .ticket-top .wordmark {
-  width: 100px;
+  width: 132px;
+  min-height: 89px;
 }
 .ticket-status.ticket-cash-due {
   color: var(--red);
@@ -2594,7 +2597,8 @@ td > a:hover {
   color: white;
 }
 .scanner-app .wordmark {
-  width: 76px;
+  width: 108px;
+  min-height: 68px;
 }
 .scanner-app > header > div {
   display: flex;
@@ -2987,9 +2991,6 @@ td > a:hover {
   }
   .site-header.overlay {
     height: 100px;
-  }
-  .site-header .wordmark {
-    width: 100px;
   }
   .menu-button {
     display: block;
@@ -3642,7 +3643,6 @@ td > a:hover {
   min-height: 44px;
   align-content: center;
 }
-.site-header :focus-visible,
 .admin-sidebar :focus-visible,
 .scanner-app > header :focus-visible {
   outline-color: white;

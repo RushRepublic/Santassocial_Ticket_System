@@ -6,11 +6,11 @@ import { MapPin, CalendarDays, Clock } from "lucide-react";
 import { api } from "@/lib/api";
 export const directions =
   "https://www.google.com/maps/search/?api=1&query=Park+Grounds+CODISSIA+Coimbatore";
-export function Wordmark({ large = false }) {
+export function Wordmark({ large = false, variant = "red" }) {
   return (
     <span className={`wordmark ${large ? "wordmark-large" : ""}`}>
       <img
-        src="/brand/santa-social-9th-edition-red.jpg"
+        src={`/brand/santa-social-9th-edition-${variant}.png`}
         alt="Santa’s Social — 9th Edition"
         width={1500}
         height={673}

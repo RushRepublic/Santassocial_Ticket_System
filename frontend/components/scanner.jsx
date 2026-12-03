@@ -211,7 +211,7 @@ export function Scanner({ history = false }) {
     <div className="scanner-app">
       <header>
         <Link href="/">
-          <Wordmark />
+          <Wordmark variant="white" />
         </Link>
         <div>
           {["ADMIN", "staff"].includes(identity?.role) && (

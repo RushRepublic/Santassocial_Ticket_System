@@ -221,7 +221,7 @@ export function GroupTicket({ id }) {
           <div className="ticket-slide" key={ticket.id}>
             <article className="digital-ticket">
               <div className="ticket-top">
-                <Wordmark />
+                <Wordmark variant="white" />
               </div>
               {booking.demo && (
                 <div className="ticket-demo">

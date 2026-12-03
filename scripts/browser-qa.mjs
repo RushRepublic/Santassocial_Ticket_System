@@ -407,7 +407,7 @@ try {
   );
   if (
     (await page
-      .locator('.wordmark img[src="/brand/santa-social-9th-edition-red.jpg"]')
+      .locator('.wordmark img[src="/brand/santa-social-9th-edition-red.png"]')
       .count()) !== 1
   )
     throw Error("The supplied brand logo is missing from the public header.");

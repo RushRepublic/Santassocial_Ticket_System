@@ -38,19 +38,21 @@ for (const [method, status] of [
     const index = (40 * info.width + info.width / 2) * 4;
     assert.deepEqual([...data.subarray(index, index + 3)], [138, 29, 35]);
     const pixel = (x, y) => (y * info.width + x) * 4;
-    assert.deepEqual([...data.subarray(pixel(645, 108), pixel(645, 108) + 3)], [255, 255, 255]);
-    const countLogoPixels = (top, bottom, matches) => {
+    const logoBackground = pixel(645, 108);
+    assert.deepEqual([...data.subarray(logoBackground, logoBackground + 3)], [138, 29, 35]);
+    const countWhiteLogoPixels = (top, bottom) => {
       let count = 0;
       for (let y = top; y < bottom; y++) {
         for (let x = 462; x < 828; x++) {
           const offset = pixel(x, y);
-          if (matches(data[offset], data[offset + 1], data[offset + 2])) count++;
+          if ([data[offset], data[offset + 1], data[offset + 2]].every((channel) => channel > 235))
+            count++;
         }
       }
       return count;
     };
-    assert.ok(countLogoPixels(127, 245, (r, g, b) => r > 165 && g < 60 && b < 60) > 1000);
-    assert.ok(countLogoPixels(266, 292, (r, g, b) => r < 90 && g < 90 && b < 90) > 100);
+    assert.ok(countWhiteLogoPixels(127, 245) > 1000);
+    assert.ok(countWhiteLogoPixels(286, 299) > 100);
     const decoded = jsQR(new Uint8ClampedArray(data), info.width, info.height);
     assert.equal(decoded?.data, qrToken(booking));
   });

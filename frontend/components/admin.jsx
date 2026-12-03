@@ -77,7 +77,7 @@ export function StaffLogin() {
   return (
     <main className="staff-login">
       <Link href="/">
-        <Wordmark />
+        <Wordmark variant="white" />
       </Link>
       <div className="narrow-card">
         <div className="round-icon">
@@ -153,7 +153,7 @@ export function Admin() {
         className={`admin-sidebar ${open ? "open" : ""}`}
       >
         <Link href="/" target="_blank" rel="noopener noreferrer">
-          <Wordmark />
+          <Wordmark variant="white" />
         </Link>
         <p className="eyebrow">EVENT MANAGEMENT</p>
         <nav aria-label="Event management">

@@ -2,7 +2,7 @@
 
 ## Approved 9th Edition logo update
 
-The public, admin, scanner and ticket screens use the owner-supplied red artwork at `frontend/public/brand/santa-social-9th-edition-red.jpg`. The ticket PNG and PDF renderer reads the same file. Preserve the artwork's full aspect ratio, white background and edition line. Browser icons use their existing separate assets.
+The public header uses the owner-supplied red PNG on a cream band. Staff screens, ticket headers and ticket exports use the supplied white PNG on their existing dark backgrounds. Both files are in `frontend/public/brand/`. Preserve their aspect ratio, transparency and edition line. Browser icons use their existing separate assets.
 
 Current customer entry: `/` serves the existing Book Tickets form directly; `/register` redirects to it. The promotional homepage implementation has been removed. The form's CSS, typography, images, spacing and responsive layout are unchanged. The reference-homepage analysis below records original design provenance, not the current customer navigation.
 
