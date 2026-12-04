@@ -2093,7 +2093,7 @@ input::placeholder {
 }
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
   margin-bottom: 25px;
 }
@@ -2130,6 +2130,27 @@ input::placeholder {
 .stat-card .stat-adult-count {
   color: var(--red);
   font-weight: 600;
+}
+.invitation-stat-counts {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.invitation-stat-counts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0;
+}
+.invitation-stat-counts > div + div {
+  border-top: 1px solid var(--line);
+}
+.invitation-stat-counts dd {
+  margin: 0;
+  color: var(--green);
+  font-size: 20px;
+  font-weight: 600;
+  text-align: right;
 }
 .admin-card {
   border: 1px solid var(--line);
@@ -2958,7 +2979,7 @@ td > a:hover {
     padding: 20px;
   }
   .stat-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .dashboard-panels {
     grid-template-columns: 1fr;
@@ -3965,7 +3986,7 @@ td:first-child > a {
     margin-block: var(--space-3);
   }
   .stat-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    grid-template-columns: 1fr;
   }
   .ticket-actions {
     gap: var(--space-3);

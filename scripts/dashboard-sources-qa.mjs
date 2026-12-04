@@ -35,6 +35,11 @@ const guestCounts = {
   "2026-12-05": { attendees: 5, adults: 4, kids: 1 },
   "2026-12-06": { attendees: 2, adults: 2, kids: 0 },
 };
+const invitationCounts = {
+  all: { single: 3, bulk: 250 },
+  "2026-12-05": { single: 1, bulk: 24 },
+  "2026-12-06": { single: 2, bulk: 0 },
+};
 const discovery = {
   all: [
     { label: "Instagram", count: 4 },
@@ -75,6 +80,7 @@ try {
         bookings: 4, revenue: 90200,
         cashRevenue: 0, onlineRevenue: 90200, entered: 0, groupTickets: 4,
         approvedGroupEntries: 0, pendingCash: 0, notificationFailures: 0,
+        specialInvitations: invitationCounts[date],
         sources: totals[date],
         instagramBreakdown: instagramBreakdown[date],
         discoverySources: discovery[date],
@@ -97,6 +103,8 @@ try {
   });
   const bookingValue = bookingsCard.locator("strong");
   const cards = page.locator(".stat-grid > .stat-card");
+  const invitationStats = cards.last().locator(".invitation-stat-counts");
+  const invitationValues = invitationStats.locator("dd");
   const guestCard = cards.first();
   const adults = guestCard.locator(".stat-adult-count");
   await expect(bookingValue).toHaveText("4 / 7");
@@ -133,8 +141,12 @@ try {
   await expect(details).toHaveText(/Instagram.*4 bookings \(57\.1%\)/);
   await expect(cards.locator(":scope > div > span")).toHaveText([
     "Confirmed guests", "Captured revenue", "Total bookings",
-    "People welcomed", "A little follow-up.",
+    "People welcomed", "A little follow-up.", "Special Invitations",
   ]);
+  await expect(invitationStats.locator("dt")).toHaveText([
+    "Single Special Invitations", "Bulk Special Invitations",
+  ]);
+  await expect(invitationValues).toHaveText(["3", "250"]);
   await expect(cards.locator(":scope > strong")).toHaveText([
     "7", "₹902", "4 / 7", "0", "0",
   ]);
@@ -153,6 +165,23 @@ try {
 
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    const columns = width > 900 ? 3 : width > 700 ? 2 : 1;
+    const cardsByRow = await cards.evaluateAll((elements) => {
+      const rows = new Map();
+      for (const element of elements) {
+        const { top } = element.getBoundingClientRect();
+        rows.set(top, (rows.get(top) ?? 0) + 1);
+      }
+      return [...rows.values()];
+    });
+    expect(cardsByRow, `Summary columns at ${width}px`).toEqual(Array(6 / columns).fill(columns));
+    expect(await invitationStats.evaluate((list) => {
+      const bounds = list.getBoundingClientRect();
+      return [...list.children].every(({ children: [label, count] }) =>
+        label.getBoundingClientRect().right <= count.getBoundingClientRect().left &&
+        count.getBoundingClientRect().right <= bounds.right &&
+        label.scrollWidth <= label.clientWidth && count.scrollWidth <= count.clientWidth);
+    }), `Invitation rows at ${width}px`).toBe(true);
     const leftCard = await card.boundingBox();
     const rightCard = await discoveryCard.boundingBox();
     const recent = await page.getByRole("heading", { name: /Recent bookings/ }).boundingBox();
@@ -221,6 +250,7 @@ try {
   await expect(discoveryCard).toContainText("1 booking not specified");
   await expect(pie).toHaveCount(0);
   await expect(bookingValue).toHaveText("0 / 1");
+  await expect(invitationValues).toHaveText(["2", "0"]);
   await expect(adults).toHaveText("2 adults");
   await expect(guestCard.locator("small")).toHaveText("2 adults · 0 kids");
   const staleResponse = page.waitForResponse(
@@ -230,6 +260,7 @@ try {
   ).catch(() => null);
   releaseDayOne();
   await staleResponse;
+  await expect(invitationValues).toHaveText(["2", "0"]);
   await expect(card).toHaveText(/No lead source data available yet\./);
   await expect(discoveryCard).toContainText("1 booking not specified");
   await expect(bookingValue).toHaveText("0 / 1");
@@ -243,6 +274,7 @@ try {
   await expect(breakdown.locator("dt")).toHaveText(["Instagram — Campaign Not Specified", "Total Instagram bookings"]);
   await expect(breakdown.locator("dd")).toHaveText(["1", "1"]);
   await expect(bookingValue).toHaveText("4 / 6");
+  await expect(invitationValues).toHaveText(["1", "24"]);
   await expect(adults).toHaveText("4 adults");
   await expect(pie.locator("path")).toHaveCount(2);
   await expect(discoveryCard.locator(".discovery-total")).toHaveText("Total bookings 6");
@@ -254,6 +286,7 @@ try {
   await expect(sourceList.locator("dd")).toHaveText(["2", "1", "1"]);
   await expect(breakdown).toBeHidden();
   await expect(bookingValue).toHaveText("4 / 7");
+  await expect(invitationValues).toHaveText(["3", "250"]);
   await expect(discoveryCard.locator(".discovery-total")).toHaveText("Total bookings 7");
   await expect(adults).toHaveText("6 adults");
   console.log("Overview card order, guest styling, Source, and date filters passed across viewport sizes.");

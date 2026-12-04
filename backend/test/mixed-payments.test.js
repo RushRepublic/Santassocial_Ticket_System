@@ -166,6 +166,7 @@ test("real-provider payment flow retains simulated OTP, disables fake settlement
     const before=await counts();
     const expected=[b.id,second.id,unpaidCash.id,paidCash.id,noOrder.id].sort();
     const summary=(await get('/dashboard').expect(200)).body;
+    assert.equal(summary.specialInvitations,null);
     assert.equal(summary.demo,false); assert.equal(summary.bookings,5);
     assert.equal(summary.attendees,3); assert.equal(summary.revenue,67_100);
     assert.equal(summary.onlineRevenue,45_100); assert.equal(summary.cashRevenue,22_000);

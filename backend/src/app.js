@@ -1044,6 +1044,25 @@ export function createApp(
         (date === "all" ? "" : ` AND (${reportingDate("b")}) = ?`),
       [...visibility.values, ...(date === "all" ? [] : [date])],
     );
+    const allDays = date === "all";
+    // Staff issuance proves a complimentary booking was generated. Bulk rows
+    // supply its origin, including imports from before either-day invitations.
+    const [invitations] = await db.all(
+      `SELECT
+        COUNT(DISTINCT CASE WHEN bulk.bookingId IS NULL
+          AND EXISTS (SELECT 1 FROM audit_logs a WHERE a.entityId = b.id AND a.action = ?)
+          ${allDays ? "" : "AND b.eventDate = ?"} THEN b.id END) AS singleCount,
+        COUNT(DISTINCT CASE WHEN bulk.status = 'GENERATED'
+          ${allDays ? "" : "AND c.eventDate = ?"} THEN b.id END) AS bulkCount
+      FROM bookings b
+      LEFT JOIN bulk_free_rows bulk ON bulk.bookingId = b.id
+      ${allDays ? "" : "LEFT JOIN checkins c ON c.bookingId = b.id"}
+      WHERE b.method = 'FREE' AND b.status = 'FREE' AND b.eventDate IN (?, ?)`,
+      [complimentaryIssueAction, ...(allDays ? [] : [date, date]), ...EVENT_DATES],
+    ).catch((error) => {
+      if (!missingBulkTables(error)) throw error;
+      return [];
+    });
     const sum = (rs, key) => rs.reduce((s, r) => s + Number(r[key]), 0);
     const confirmed = rows.filter((r) => ["PAID", "FREE"].includes(r.status));
     const entered = rows.filter((r) => r.enteredPeople > 0);
@@ -1105,6 +1124,10 @@ export function createApp(
       bookings: rows.length,
       totalBookings: totalBookingIds.size,
       confirmedBookings: confirmedBookingIds.size,
+      specialInvitations: invitations ? {
+        single: Number(invitations.singleCount),
+        bulk: Number(invitations.bulkCount),
+      } : null,
       attendees: sum(confirmed, "people"),
       adults: sum(confirmed, "adults"),
       kids: sum(confirmed, "kids"),

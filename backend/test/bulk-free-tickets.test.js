@@ -304,9 +304,15 @@ test("bulk import end to end persists results, uses Mathu access, rolls back row
         .send({ token: qrToken(booking), ...fields });
     const counts = async (date) =>
       (await get(`/api/admin/dashboard?date=${date}`, issuer).expect(200)).body;
+    const invitationCounts = async (date, single, bulk) => {
+      assert.deepEqual((await counts(date)).specialInvitations, { single, bulk });
+    };
     assert.equal((await counts("all")).totalBookings, 4);
     assert.equal((await counts("2026-12-05")).totalBookings, 2);
     assert.equal((await counts("2026-12-06")).totalBookings, 0);
+    await invitationCounts("all", 2, 2);
+    await invitationCounts("2026-12-05", 2, 0);
+    await invitationCounts("2026-12-06", 0, 0);
     config.demoDate = "2026-12-04";
     const warning = "This Special Invitation is valid for entry on either 5 or 6 December 2026 (one day only).";
     for (const cookie of [issuer, gate]) {
@@ -347,6 +353,9 @@ test("bulk import end to end persists results, uses Mathu access, rolls back row
     assert.equal((await counts("2026-12-06")).totalBookings, 1);
     assert.equal((await counts("all")).totalBookings, 4);
     assert.equal((await counts("all")).revenue, 0);
+    await invitationCounts("all", 2, 2);
+    await invitationCounts("2026-12-05", 2, 1);
+    await invitationCounts("2026-12-06", 0, 1);
     const { body: details } = await get(`/api/admin/bookings/${priya.id}`, issuer).expect(200);
     assert.equal(details.checkins[0].eventDate, "2026-12-06");
     config.demoDate = "2026-12-05";
@@ -474,6 +483,7 @@ test("bulk import end to end persists results, uses Mathu access, rolls back row
       [final.accepted, final.uncertain, final.delivered],
       [1, 1, 0],
     );
+    await invitationCounts("all", 2, 2);
 
     assert.equal(calls[1].template.components[0].parameters[2].text, "1 Adult");
     const separate = `${header}\nExisting Guest,9876543212,1,0`;
@@ -520,6 +530,30 @@ test("bulk import end to end persists results, uses Mathu access, rolls back row
     await dispatchBulkFreeNotification(db, provider);
     assert.equal(calls.at(-1).template.name, "santa_social_bulk_free_ticket");
     assert.equal(calls.at(-1).template.components[0].parameters.length, 6);
+    await invitationCounts("all", 2, 4);
+    await invitationCounts("2026-12-05", 2, 1);
+    config.demoDate = "2026-12-05";
+    await approve(legacy).expect(200);
+    await invitationCounts("2026-12-05", 2, 2);
+    await post(single, issuer).set("Idempotency-Key", randomUUID())
+      .send({ name: "Sunday Guest", mobile: "9876543220", adults: 2, kids: 1, eventDate: "2026-12-06" })
+      .expect(201);
+
+    const largeCsv = [header, ...Array.from({ length: 50 }, (_, index) =>
+      `Group ${index + 1},900001${String(index).padStart(4, "0")},3,2`,
+    )].join("\n");
+    const { body: largePreview } = await upload(`${base}/preview`, issuer, largeCsv).expect(200);
+    const { body: largeImport } = await upload(base, issuer, largeCsv)
+      .set("X-Bulk-Review", largePreview.review)
+      .set("X-WhatsApp-Authorized", "true")
+      .expect(202);
+    await invitationCounts("all", 3, 4);
+    for (let batch = 0; batch < 5; batch++) await processBulkFreeTickets(db);
+    const { body: largeResult } = await get(`${base}/${largeImport.id}`, issuer).expect(200);
+    assert.equal(largeResult.summary.generated, 50);
+    await invitationCounts("all", 3, 54);
+    await invitationCounts("2026-12-05", 2, 2);
+    await invitationCounts("2026-12-06", 1, 1);
   } finally {
     await db.close();
     rmSync(folder, { recursive: true, force: true });

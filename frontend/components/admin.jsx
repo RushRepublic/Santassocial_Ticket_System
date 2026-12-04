@@ -438,6 +438,24 @@ function DashboardStatistics({ date }) {
                 </p>
               )}
             </div>
+            <div className="stat-card">
+              <div>
+                <span>Special Invitations</span>
+                <Ticket size={20} aria-hidden="true" />
+              </div>
+              {data.specialInvitations ? (
+                <dl className="invitation-stat-counts">
+                  <div>
+                    <dt>Single Special Invitations</dt>
+                    <dd>{data.specialInvitations.single}</dd>
+                  </div>
+                  <div>
+                    <dt>Bulk Special Invitations</dt>
+                    <dd>{data.specialInvitations.bulk}</dd>
+                  </div>
+                </dl>
+              ) : <small>Invitation counts are unavailable.</small>}
+            </div>
           </div>
           <div className="overview-analytics">
             <SourceCard sources={data.sources ?? []} instagramBreakdown={data.instagramBreakdown ?? []} />

@@ -49,6 +49,7 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
       assert.ok(confirmedBookings <= totalBookings);
     };
     const empty = await dashboard();
+    assert.deepEqual(empty.specialInvitations, { single: 0, bulk: 0 });
     assert.deepEqual(empty.sources, []);
     assert.deepEqual(empty.instagramBreakdown, []);
     assert.deepEqual(empty.discoverySources, []);
@@ -99,6 +100,8 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
     const bothDays = await dashboard();
     const firstDay = await dashboard(dayOne);
     const secondDay = await dashboard(dayTwo);
+    for (const overview of [bothDays, firstDay, secondDay])
+      assert.deepEqual(overview.specialInvitations, { single: 0, bulk: 0 });
     const responses = (count, ...labels) => labels.map((label) => ({ label, count }));
     const common = ["Friends & Referrals", "Google", "Instagram", "Not specified"];
     assert.deepEqual(bothDays.discoverySources, [
