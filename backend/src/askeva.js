@@ -6,7 +6,7 @@ import { askevaConfirmedTicketTemplate } from "./config.js";
 const endpoint = "https://backend.askeva.io/v1/message/send-message";
 const legacyTicketTemplate = "santa_social_ticket";
 const bulkFreeTemplate = "santa_social_bulk_free_ticket";
-const eitherDayTemplate = "santa_social_special_invitation_any_day";
+const eitherDayTemplate = "santa_social_special_invitation_any_dayy";
 const text = (value) => ({ type: "text", text: String(value) });
 const body = (values) => ({ type: "body", parameters: values.map(text) });
 const deliveryError = () =>

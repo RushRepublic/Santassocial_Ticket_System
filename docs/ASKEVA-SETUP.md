@@ -189,7 +189,7 @@ The database retains the structured import history and per-row outcome in
 `bulk_free_imports` and `bulk_free_rows`. Access is restricted to Mathu. The
 source CSV file is never stored, and exported results do not contain ticket
 bearers. New either-day invitations use the approved English (`en`) Marketing
-template `santa_social_special_invitation_any_day`. Its body receives customer name,
+template `santa_social_special_invitation_any_dayy`. Its body receives customer name,
 booking reference, guest summary (for example, `2 Adults, 1 Child`), then the
 full secure Group QR Ticket URL. Historical bulk imports retain their selected
 date and the six-variable English Utility template `santa_social_bulk_free_ticket`

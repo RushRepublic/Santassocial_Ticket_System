@@ -409,7 +409,7 @@ test("bulk import end to end persists results, uses Mathu access, rolls back row
     ]);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].to, "919876543210");
-    assert.equal(calls[0].template.name, "santa_social_special_invitation_any_day");
+    assert.equal(calls[0].template.name, "santa_social_special_invitation_any_dayy");
     assert.equal(calls[0].template.language.code, "en");
     assert.deepEqual(
       calls[0].template.components[0].parameters.map(({ text }) => text),
