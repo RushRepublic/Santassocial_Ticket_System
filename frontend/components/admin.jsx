@@ -378,6 +378,27 @@ function DashboardStatistics({ date }) {
       ) : (
         <>
           <div className="stat-grid">
+            <div className="stat-card paid-customers-stat">
+              <div>
+                <span>Paid Customers</span>
+                <UserCheck size={20} aria-hidden="true" />
+              </div>
+              {data.paidCustomers ? (
+                <>
+                  <strong>{data.paidCustomers.total}</strong>
+                  <dl className="stat-breakdown">
+                    <div>
+                      <dt>Paid Online</dt>
+                      <dd>{data.paidCustomers.online}</dd>
+                    </div>
+                    <div>
+                      <dt>Paid Cash</dt>
+                      <dd>{data.paidCustomers.cash}</dd>
+                    </div>
+                  </dl>
+                </>
+              ) : <small>Paid customer counts are unavailable.</small>}
+            </div>
             {[
               [
                 Users,
@@ -444,7 +465,7 @@ function DashboardStatistics({ date }) {
                 <Ticket size={20} aria-hidden="true" />
               </div>
               {data.specialInvitations ? (
-                <dl className="invitation-stat-counts">
+                <dl className="stat-breakdown">
                   <div>
                     <dt>Single Special Invitations</dt>
                     <dd>{data.specialInvitations.single}</dd>

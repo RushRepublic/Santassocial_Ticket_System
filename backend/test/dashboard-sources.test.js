@@ -22,7 +22,7 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
     await migrate(db);
     const email = "overview@example.test";
     const password = "A unique test password 123";
-    await createAdmin(db, { name: "Overview admin", email, password });
+    const approver = await createAdmin(db, { name: "Overview admin", email, password });
 
     let duplicateRow = false;
     const app = createApp({
@@ -30,10 +30,8 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
       async all(sql, values) {
         const rows = await db.all(sql, values);
         if (duplicateRow && sql.startsWith("SELECT b.*,p.status AS paymentStatus,")) {
-          for (const status of ["PAID", "PENDING_PAYMENT", "PENDING_CASH"]) {
-            const booking = rows.find((row) => row.status === status);
-            if (booking) rows.push({ ...booking });
-          }
+          const duplicated = rows.filter((row) => row.eventDate === dayOne);
+          rows.push(...duplicated);
         }
         return rows;
       },
@@ -49,6 +47,7 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
       assert.ok(confirmedBookings <= totalBookings);
     };
     const empty = await dashboard();
+    assert.deepEqual(empty.paidCustomers, { total: 0, online: 0, cash: 0 });
     assert.deepEqual(empty.specialInvitations, { single: 0, bulk: 0 });
     assert.deepEqual(empty.sources, []);
     assert.deepEqual(empty.instagramBreakdown, []);
@@ -59,6 +58,7 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
     async function addBooking({
       source, eventDate = dayOne, method = "RAZORPAY", status = "PAID",
       paymentStatus = "CAPTURED", people = 1, discovery = "google", utm,
+      hasPaymentEvidence = paymentStatus === "CAPTURED",
     }) {
       const id = randomUUID();
       const createdAt = "2026-11-27T10:00:00.000Z";
@@ -73,8 +73,12 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
           source ? JSON.stringify({ source, method: "utm", utm }) : null],
       );
       await db.run(
-        "INSERT INTO payments (id, bookingId, amount, status) VALUES (?, ?, ?, ?)",
-        [randomUUID(), id, method === "FREE" ? 0 : 22000, paymentStatus],
+        `INSERT INTO payments (id, bookingId, amount, status, paymentId, approvedBy, approvedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [randomUUID(), id, method === "FREE" ? 0 : 22000, paymentStatus,
+          method === "RAZORPAY" && hasPaymentEvidence ? `pay_${id}` : null,
+          method === "CASH" && hasPaymentEvidence ? approver.id : null,
+          hasPaymentEvidence ? createdAt : null],
       );
     }
 
@@ -125,6 +129,10 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
     assertBookingCounts(bothDays, [10, 16]);
     assertBookingCounts(firstDay, [6, 12]);
     assertBookingCounts(secondDay, [4, 4]);
+    assert.deepEqual(bothDays.paidCustomers, { total: 9, online: 8, cash: 1 });
+    assert.deepEqual(firstDay.paidCustomers, { total: 5, online: 4, cash: 1 });
+    assert.deepEqual(secondDay.paidCustomers, { total: 4, online: 4, cash: 0 });
+    assert.deepEqual((await dashboard("2026-11-21")).paidCustomers, empty.paidCustomers);
     assert.deepEqual(bothDays.sources, [
       count("Instagram", 3), count("Direct Website"), count("Facebook"),
       count("Google Ads"), count("Google Organic"),
@@ -150,6 +158,14 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
     assert.deepEqual(withDuplicate.discoverySources, bothDays.discoverySources);
     assert.equal(withDuplicate.discoveryTotal, bothDays.discoveryTotal);
     assertBookingCounts(withDuplicate, [10, 16]);
+    assert.deepEqual(withDuplicate.paidCustomers, bothDays.paidCustomers);
+    duplicateRow = false;
+
+    await addBooking({ method: "CASH", hasPaymentEvidence: false });
+    await addBooking({ hasPaymentEvidence: false });
+    const missingEvidence = await dashboard();
+    assertBookingCounts(missingEvidence, [12, 18]);
+    assert.deepEqual(missingEvidence.paidCustomers, bothDays.paidCustomers);
 
     await addBooking({ source: "instagram", eventDate: dayTwo, utm: { campaign: "  young   crowd " } });
     await addBooking({ source: "Instagram", utm: { campaign: "Reels", medium: "Medium" } });

@@ -1037,6 +1037,7 @@ export function createApp(
     const visibility = adminBookingVisibility("b");
     const rows = await db.all(
       "SELECT b.*,p.status AS paymentStatus," +
+        "p.paymentId AS capturedPaymentId,p.approvedBy AS paymentApprovedBy,p.approvedAt AS paymentApprovedAt," +
         "COALESCE((SELECT c.people FROM checkins c WHERE c.bookingId = b.id),0) AS enteredPeople," +
         "NOT EXISTS (SELECT 1 FROM ticket_batches t WHERE t.bookingId = b.id) AS isGroupTicket " +
         "FROM bookings b JOIN payments p ON p.bookingId = b.id" +
@@ -1069,6 +1070,8 @@ export function createApp(
     const captured = rows.filter((r) => r.paymentStatus === "CAPTURED");
     const totalBookingIds = new Set();
     const confirmedBookingIds = new Set();
+    const paidOnlineIds = new Set();
+    const paidCashIds = new Set();
     const discoveryCounts = new Map();
     let discoveryTotal = 0;
     for (const booking of rows) {
@@ -1080,13 +1083,16 @@ export function createApp(
         discoveryTotal++;
       }
       totalBookingIds.add(booking.id);
-      if (
-        (booking.method === "FREE" && booking.status === "FREE") ||
-        (isOnlineOrCash &&
-          booking.status === "PAID" &&
-          booking.paymentStatus === "CAPTURED")
-      )
+      const isPaid = isOnlineOrCash && booking.status === "PAID" &&
+        booking.paymentStatus === "CAPTURED";
+      if ((booking.method === "FREE" && booking.status === "FREE") || isPaid)
         confirmedBookingIds.add(booking.id);
+      if (isPaid && EVENT_DATES.includes(booking.eventDate)) {
+        if (booking.method === "RAZORPAY" && booking.capturedPaymentId)
+          paidOnlineIds.add(booking.id);
+        if (booking.method === "CASH" && booking.paymentApprovedBy && booking.paymentApprovedAt)
+          paidCashIds.add(booking.id);
+      }
     }
     const sourceCounts = new Map();
     const instagramGroups = new Map();
@@ -1124,6 +1130,11 @@ export function createApp(
       bookings: rows.length,
       totalBookings: totalBookingIds.size,
       confirmedBookings: confirmedBookingIds.size,
+      paidCustomers: {
+        total: paidOnlineIds.size + paidCashIds.size,
+        online: paidOnlineIds.size,
+        cash: paidCashIds.size,
+      },
       specialInvitations: invitations ? {
         single: Number(invitations.singleCount),
         bulk: Number(invitations.bulkCount),

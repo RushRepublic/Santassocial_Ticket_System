@@ -2093,7 +2093,7 @@ input::placeholder {
 }
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 18px;
   margin-bottom: 25px;
 }
@@ -2102,6 +2102,14 @@ input::placeholder {
   background: #fff;
   border-radius: 8px;
   padding: 22px;
+}
+@media (width > 900px) {
+  .stat-grid > .stat-card {
+    grid-column: span 4;
+  }
+  .stat-grid > .stat-card:nth-child(-n+4) {
+    grid-column: span 3;
+  }
 }
 .stat-card > div {
   display: flex;
@@ -2131,26 +2139,29 @@ input::placeholder {
   color: var(--red);
   font-weight: 600;
 }
-.invitation-stat-counts {
+.stat-breakdown {
   margin: 12px 0 0;
   font-size: 14px;
 }
-.invitation-stat-counts > div {
+.stat-breakdown > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 8px;
   padding: 6px 0;
 }
-.invitation-stat-counts > div + div {
+.stat-breakdown > div + div {
   border-top: 1px solid var(--line);
 }
-.invitation-stat-counts dd {
+.stat-breakdown dd {
   margin: 0;
   color: var(--green);
   font-size: 20px;
   font-weight: 600;
   text-align: right;
+}
+.paid-customers-stat .stat-breakdown {
+  margin-top: 0;
 }
 .admin-card {
   border: 1px solid var(--line);
