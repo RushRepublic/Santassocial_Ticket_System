@@ -189,12 +189,12 @@ test("authorized event settings changes persist and govern new public cash booki
 
     await read("").expect(401);
     await update("", true).expect(401);
-    for (const cookie of [customer, cashier, scanner]) {
+    for (const cookie of [customer, staffSession, cashier, scanner]) {
       await read(cookie).expect(403);
       await update(cookie, true).expect(403);
     }
-    await update(staffSession, "true").expect(400);
-    await update(staffSession, true, "https://untrusted.example.test").expect(403);
+    await update(admin, "true").expect(400);
+    await update(admin, true, "https://untrusted.example.test").expect(403);
     await db.run("ALTER TABLE events DROP COLUMN publicCashPaymentEnabled");
     await read(mathu).expect(200, { publicCashPaymentEnabled: false });
     await update(mathu, true).expect(503);
@@ -203,12 +203,12 @@ test("authorized event settings changes persist and govern new public cash booki
     assert.equal((await publicState()).body.publicCashPaymentEnabled, false);
     await reserve().expect(400);
 
-    for (const [cookie, enabled] of [[mathu, true], [admin, false], [staffSession, true]]) {
+    for (const [cookie, enabled] of [[mathu, true], [admin, false], [admin, true]]) {
       await update(cookie, enabled).expect(200, { publicCashPaymentEnabled: enabled });
       const current = await publicState();
       assert.equal(current.body.publicCashPaymentEnabled, enabled);
       assert.equal(current.headers["cache-control"], "no-store");
-      await read(cookie === mathu ? staffSession : mathu)
+      await read(cookie === mathu ? admin : mathu)
         .expect(200, { publicCashPaymentEnabled: enabled });
     }
     const { body: cash } = await reserve().expect(201);

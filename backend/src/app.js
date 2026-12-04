@@ -1241,7 +1241,7 @@ export function createApp(
       );
     },
   );
-  const eventSettingsAccess = auth(["ADMIN", "staff"]);
+  const eventSettingsAccess = auth(["ADMIN"]);
   app.get("/api/admin/event-settings", eventSettingsAccess, async (_req, res) =>
     res.json({ publicCashPaymentEnabled: isPublicCashEnabled(await settings(db), allowPublicCash) }),
   );
@@ -1260,10 +1260,10 @@ export function createApp(
     });
     res.json({ publicCashPaymentEnabled });
   });
-  app.get("/api/admin/settings", auth(["ADMIN", "staff"]), async (_req, res) =>
+  app.get("/api/admin/settings", eventSettingsAccess, async (_req, res) =>
     res.json(await availability(db)),
   );
-  app.put("/api/admin/settings", auth(["ADMIN", "staff"]), async (req, res) => {
+  app.put("/api/admin/settings", eventSettingsAccess, async (req, res) => {
     const input = z
       .object({
         capacity: z

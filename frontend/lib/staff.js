@@ -13,7 +13,7 @@ export function staffDestination(role, requested = "") {
   if (/^\/admin\/(payments|settings)(\/|$)/.test(path)) return home;
   if (
     role === "staff" &&
-    !/^\/(admin\/(bookings|checkins|event-settings)|scanner)(\/|$)/.test(path)
+    !/^\/(admin\/(bookings|checkins)|scanner)(\/|$)/.test(path)
   )
     return home;
   if (role === "SCANNER" && !/^\/scanner(\/|$)/.test(path)) return home;

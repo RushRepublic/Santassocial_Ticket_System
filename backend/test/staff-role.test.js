@@ -124,12 +124,20 @@ test("staff provisioning, database-authoritative RBAC, individual cash entry and
     // Even a still-valid ADMIN claim cannot bypass the account's database role.
     const oldClaim = `santa_staff_session=${await signSession({ userId: staff.id, role: "ADMIN" }, true)}`;
     await read("/api/admin/dashboard", oldClaim).expect(403);
+    for (const route of ["/api/admin/event-settings", "/api/admin/settings"]) {
+      await read(route).expect(403);
+      await read(route, oldClaim).expect(403);
+      await request(app).get(route).expect(401);
+      await request(app).put(route).set("Origin", config.origin)
+        .set("Cookie", oldClaim).send({ publicCashPaymentEnabled: true }).expect(403);
+      await request(app).put(route).set("Origin", config.origin)
+        .send({ publicCashPaymentEnabled: true }).expect(401);
+    }
     for (const route of [
       "/api/auth/me?scope=staff",
       "/api/admin/bookings",
       "/api/admin/checkins",
       "/api/admin/payments",
-      "/api/admin/settings",
     ]) {
       const r = await read(route).expect(200);
       assert.equal(r.headers["set-cookie"], undefined);
@@ -140,6 +148,8 @@ test("staff provisioning, database-authoritative RBAC, individual cash entry and
       "/admin/bookings",
     );
     assert.equal(staffDestination("staff", "/scanner"), "/scanner");
+    assert.equal(staffDestination("staff", "/admin/event-settings"), "/admin/bookings");
+    assert.equal(staffDestination("ADMIN", "/admin/event-settings"), "/admin/event-settings");
     assert.equal(
       staffDestination("ADMIN", "/admin/dashboard"),
       "/admin/dashboard",

@@ -8,6 +8,13 @@ const browser = await chromium.launch({
   executablePath: process.env.QA_CHROMIUM_PATH,
   headless: true,
 });
+const sidebarLinks = (page) => page.getByRole("navigation", { name: "Event management" }).getByRole("link");
+async function signIn(page, email, password) {
+  await page.goto(origin + "/admin/event-settings");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: /Sign in securely/ }).click();
+}
 try {
   const customer = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const health = await (await customer.request.get(origin + "/api/health")).json();
@@ -16,12 +23,9 @@ try {
   });
 
   const admin = await browser.newPage();
-  await admin.goto(origin + "/admin/event-settings");
-  await admin.getByLabel("Email address").fill("mathu.y@thinkcodesoft.com");
-  await admin.getByLabel("Password", { exact: true }).fill(process.env.QA_ADMIN_PASSWORD);
-  await admin.getByRole("button", { name: /Sign in securely/ }).click();
+  await signIn(admin, "mathu.y@thinkcodesoft.com", process.env.QA_ADMIN_PASSWORD);
   await admin.waitForURL("**/admin/event-settings");
-  await expect(admin.getByRole("navigation", { name: "Event management" }).getByRole("link")).toHaveText([
+  await expect(sidebarLinks(admin)).toHaveText([
     "Overview", "Bookings", "Check-ins", "Open gate scanner", "Special Invitations", "Event Settings",
   ]);
   const toggle = admin.getByRole("switch", { name: "Cash Payment" });
@@ -157,7 +161,80 @@ try {
   await expect(summary.locator(".summary-total strong")).toHaveText("₹225.50");
   await expect(customer.getByRole("checkbox")).not.toBeChecked();
   await expect(customer.getByText(/Review the online total/)).toBeVisible();
-  console.log("Event Settings and Checkout passed in Chromium, including refresh and stale cash submission.");
+
+  const settingsUrl = origin + "/api/admin/event-settings";
+  const saveCash = (page, enabled) => page.request.put(settingsUrl, {
+    headers: { Origin: origin },
+    data: { publicCashPaymentEnabled: enabled },
+  });
+  const guest = await browser.newPage();
+  await guest.goto(origin + "/admin/event-settings");
+  await guest.waitForURL("**/login?*");
+  await expect(guest.getByRole("switch", { name: "Cash Payment" })).toHaveCount(0);
+  expect((await guest.request.get(settingsUrl)).status()).toBe(401);
+  expect((await saveCash(guest, true)).status()).toBe(401);
+
+  const otherAdmin = await browser.newPage();
+  await signIn(otherAdmin, process.env.QA_SETTINGS_ADMIN_EMAIL, process.env.QA_SETTINGS_PASSWORD);
+  await otherAdmin.waitForURL("**/admin/event-settings");
+  await expect(sidebarLinks(otherAdmin)).toHaveText([
+    "Overview", "Bookings", "Check-ins", "Open gate scanner", "Event Settings",
+  ]);
+  const otherToggle = otherAdmin.getByRole("switch", { name: "Cash Payment" });
+  await expect(otherToggle).toHaveAttribute("aria-checked", "false");
+  await otherToggle.click();
+  await expect(otherToggle).toHaveAttribute("aria-checked", "true");
+  await otherToggle.click();
+  await expect(otherToggle).toHaveAttribute("aria-checked", "false");
+  await otherAdmin.goto(origin + "/admin/free-tickets");
+  await expect(otherAdmin.getByText("Your account cannot access Special Invitations.")).toBeVisible();
+
+  const staff = await browser.newPage({ viewport: { width: 1440, height: 844 } });
+  await signIn(staff, process.env.QA_SETTINGS_STAFF_EMAIL, process.env.QA_SETTINGS_PASSWORD);
+  await staff.waitForURL("**/admin/bookings");
+  await expect(sidebarLinks(staff)).toHaveText(["Bookings", "Check-ins", "Open gate scanner"]);
+  let settingsRequests = 0;
+  staff.on("request", (request) => {
+    if (request.url() === settingsUrl) settingsRequests++;
+  });
+  let releaseIdentity;
+  const identityPending = new Promise((resolve) => { releaseIdentity = resolve; });
+  const identityRoute = "**/api/auth/me?scope=staff";
+  const delayIdentity = async (route) => {
+    await identityPending;
+    await route.continue();
+  };
+  await staff.route(identityRoute, delayIdentity);
+  try {
+    await Promise.all([staff.waitForRequest(identityRoute), staff.goto(origin + "/admin/event-settings")]);
+    await expect(sidebarLinks(staff)).toHaveCount(0);
+    await expect(staff.getByRole("switch", { name: "Cash Payment" })).toHaveCount(0);
+  } finally {
+    releaseIdentity();
+  }
+  await expect(staff.getByText("Your account cannot access Event Settings.")).toBeVisible();
+  await staff.unroute(identityRoute, delayIdentity);
+  await expect(staff.getByRole("switch", { name: "Cash Payment" })).toHaveCount(0);
+  expect(settingsRequests).toBe(0);
+  expect((await staff.request.get(settingsUrl)).status()).toBe(403);
+  expect((await saveCash(staff, true)).status()).toBe(403);
+  await verifySwitch(false);
+
+  for (const width of [1440, 768, 390]) {
+    await staff.setViewportSize({ width, height: 844 });
+    const menu = staff.getByRole("button", { name: "Toggle menu" });
+    if (await menu.isVisible() && await menu.getAttribute("aria-expanded") === "false") await menu.click();
+    await expect(sidebarLinks(staff)).toHaveText(["Bookings", "Check-ins", "Open gate scanner"]);
+    expect(await staff.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await staff.setViewportSize({ width: 1440, height: 844 });
+  await sidebarLinks(staff).getByText("Bookings", { exact: true }).click();
+  await expect(staff.getByRole("heading", { name: "Guest bookings" })).toBeVisible();
+  await sidebarLinks(staff).getByText("Check-ins", { exact: true }).click();
+  await staff.waitForURL("**/admin/checkins");
+  await sidebarLinks(staff).getByText("Open gate scanner", { exact: true }).click();
+  await expect(staff.getByRole("heading", { name: "Gate scanner" })).toBeAttached();
+  console.log("Event Settings permissions, staff navigation, and public Checkout passed in Chromium.");
 } finally {
   await browser.close();
 }

@@ -141,7 +141,7 @@ export function Admin() {
   const restrictedOverview =
     identity?.role === "staff" &&
     !["bookings", "checkins", "free-tickets", "event-settings"].includes(section);
-  const canManageEventSettings = ["ADMIN", "staff"].includes(identity?.role);
+  const canManageEventSettings = identity?.role === "ADMIN";
   useEffect(() => {
     if (restrictedOverview) router.replace("/admin/bookings");
   }, [restrictedOverview, router]);
