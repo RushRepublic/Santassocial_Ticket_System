@@ -1070,8 +1070,8 @@ export function createApp(
     const captured = rows.filter((r) => r.paymentStatus === "CAPTURED");
     const totalBookingIds = new Set();
     const confirmedBookingIds = new Set();
-    const paidOnlineIds = new Set();
-    const paidCashIds = new Set();
+    const paidOnlineAdultsByBooking = new Map();
+    const paidCashAdultsByBooking = new Map();
     const discoveryCounts = new Map();
     let discoveryTotal = 0;
     for (const booking of rows) {
@@ -1089,9 +1089,9 @@ export function createApp(
         confirmedBookingIds.add(booking.id);
       if (isPaid && EVENT_DATES.includes(booking.eventDate)) {
         if (booking.method === "RAZORPAY" && booking.capturedPaymentId)
-          paidOnlineIds.add(booking.id);
+          paidOnlineAdultsByBooking.set(booking.id, Number(booking.adults));
         if (booking.method === "CASH" && booking.paymentApprovedBy && booking.paymentApprovedAt)
-          paidCashIds.add(booking.id);
+          paidCashAdultsByBooking.set(booking.id, Number(booking.adults));
       }
     }
     const sourceCounts = new Map();
@@ -1126,14 +1126,25 @@ export function createApp(
         instagramGroups.set(key, group);
       }
     }
+    const onlineAdults = [...paidOnlineAdultsByBooking.values()].reduce(
+      (total, adults) => total + adults, 0,
+    );
+    const cashAdults = [...paidCashAdultsByBooking.values()].reduce(
+      (total, adults) => total + adults, 0,
+    );
     res.json({
       bookings: rows.length,
       totalBookings: totalBookingIds.size,
       confirmedBookings: confirmedBookingIds.size,
       paidCustomers: {
-        total: paidOnlineIds.size + paidCashIds.size,
-        online: paidOnlineIds.size,
-        cash: paidCashIds.size,
+        total: paidOnlineAdultsByBooking.size + paidCashAdultsByBooking.size,
+        online: paidOnlineAdultsByBooking.size,
+        cash: paidCashAdultsByBooking.size,
+      },
+      paidAdultCustomers: {
+        total: onlineAdults + cashAdults,
+        online: onlineAdults,
+        cash: cashAdults,
       },
       specialInvitations: invitations ? {
         single: Number(invitations.singleCount),

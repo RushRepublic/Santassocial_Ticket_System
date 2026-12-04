@@ -35,6 +35,11 @@ const paidCustomers = {
   "2026-12-05": { total: 3, online: 2, cash: 1 },
   "2026-12-06": { total: 0, online: 0, cash: 0 },
 };
+const paidAdultCustomers = {
+  all: { total: 5, online: 3, cash: 2 },
+  "2026-12-05": { total: 5, online: 3, cash: 2 },
+  "2026-12-06": { total: 0, online: 0, cash: 0 },
+};
 const guestCounts = {
   all: { attendees: 7, adults: 6, kids: 1 },
   "2026-12-05": { attendees: 5, adults: 4, kids: 1 },
@@ -87,6 +92,7 @@ try {
         approvedGroupEntries: 0, pendingCash: 0, notificationFailures: 0,
         specialInvitations: invitationCounts[date],
         paidCustomers: paidCustomers[date],
+        paidAdultCustomers: paidAdultCustomers[date],
         sources: totals[date],
         instagramBreakdown: instagramBreakdown[date],
         discoverySources: discovery[date],
@@ -150,7 +156,7 @@ try {
   await pie.tap({ position: { x: 124, y: 52 } });
   await expect(details).toHaveText(/Instagram.*4 bookings \(57\.1%\)/);
   await expect(cards.locator(":scope > div > span")).toHaveText([
-    "Paid Customers", "Confirmed guests", "Captured revenue", "Total bookings",
+    "Paid Adult Customers", "Confirmed guests", "Captured revenue", "Total bookings",
     "People welcomed", "A little follow-up.", "Special Invitations",
   ]);
   await expect(invitationStats.locator("dt")).toHaveText([
@@ -158,9 +164,9 @@ try {
   ]);
   await expect(invitationValues).toHaveText(["3", "250"]);
   await expect(paidStats.locator("dt")).toHaveText(["Paid Online", "Paid Cash"]);
-  await expect(paidValues).toHaveText(["2", "1"]);
+  await expect(paidValues).toHaveText(["3", "2"]);
   await expect(cards.locator(":scope > strong")).toHaveText([
-    "3", "7", "₹902", "4 / 7", "0", "0",
+    "5", "7", "₹902", "4 / 7", "0", "0",
   ]);
   await expect(adults).toHaveText("6 adults");
   await expect(adults).toHaveCSS("color", "rgb(138, 29, 35)");
@@ -302,8 +308,8 @@ try {
   await expect(breakdown.locator("dd")).toHaveText(["1", "1"]);
   await expect(bookingValue).toHaveText("4 / 6");
   await expect(invitationValues).toHaveText(["1", "24"]);
-  await expect(paidTotal).toHaveText("3");
-  await expect(paidValues).toHaveText(["2", "1"]);
+  await expect(paidTotal).toHaveText("5");
+  await expect(paidValues).toHaveText(["3", "2"]);
   await expect(adults).toHaveText("4 adults");
   await expect(pie.locator("path")).toHaveCount(2);
   await expect(discoveryCard.locator(".discovery-total")).toHaveText("Total bookings 6");

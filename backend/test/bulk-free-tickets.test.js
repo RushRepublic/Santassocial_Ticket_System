@@ -308,6 +308,7 @@ test("bulk import end to end persists results, uses Mathu access, rolls back row
       const summary = await counts(date);
       assert.deepEqual(summary.specialInvitations, { single, bulk });
       assert.deepEqual(summary.paidCustomers, { total: 0, online: 0, cash: 0 });
+      assert.deepEqual(summary.paidAdultCustomers, { total: 0, online: 0, cash: 0 });
     };
     assert.equal((await counts("all")).totalBookings, 4);
     assert.equal((await counts("2026-12-05")).totalBookings, 2);

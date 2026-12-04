@@ -48,6 +48,7 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
     };
     const empty = await dashboard();
     assert.deepEqual(empty.paidCustomers, { total: 0, online: 0, cash: 0 });
+    assert.deepEqual(empty.paidAdultCustomers, { total: 0, online: 0, cash: 0 });
     assert.deepEqual(empty.specialInvitations, { single: 0, bulk: 0 });
     assert.deepEqual(empty.sources, []);
     assert.deepEqual(empty.instagramBreakdown, []);
@@ -57,7 +58,7 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
 
     async function addBooking({
       source, eventDate = dayOne, method = "RAZORPAY", status = "PAID",
-      paymentStatus = "CAPTURED", people = 1, discovery = "google", utm,
+      paymentStatus = "CAPTURED", adults = 1, kids = 0, discovery = "google", utm,
       hasPaymentEvidence = paymentStatus === "CAPTURED",
     }) {
       const id = randomUUID();
@@ -68,7 +69,7 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
           ticketNonce, createdAt, updatedAt, discoverySource, leadAttribution)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [id, id, "santa-2026", eventDate, "Test customer", "9876543210", "",
-          people, 0, people, method === "FREE" ? 0 : 22000, method, status,
+          adults, kids, adults + kids, method === "FREE" ? 0 : 22000, method, status,
           createdAt, id, createdAt, createdAt, discovery,
           source ? JSON.stringify({ source, method: "utm", utm }) : null],
       );
@@ -82,13 +83,15 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
       );
     }
 
-    await addBooking({ source: "Instagram", utm: { campaign: "Young Crowd" }, people: 4, discovery: " instagram " });
-    await addBooking({ source: "Facebook", method: "CASH", people: 2, discovery: "word_of_mouth" });
-    await addBooking({ source: "Google Ads" });
-    await addBooking({ source: "Direct", discovery: "previous_visitor" });
+    await addBooking({ source: "Instagram", utm: { campaign: "Young Crowd" }, adults: 5, kids: 2, discovery: " instagram " });
+    assert.deepEqual((await dashboard()).paidAdultCustomers, { total: 5, online: 5, cash: 0 });
+    await addBooking({ source: "Facebook", method: "CASH", adults: 4, kids: 1, discovery: "word_of_mouth" });
+    await addBooking({ source: "Google Ads", adults: 3 });
+    await addBooking({ source: "Direct", adults: 4, discovery: "previous_visitor" });
+    assert.deepEqual((await dashboard()).paidAdultCustomers, { total: 16, online: 12, cash: 4 });
     await addBooking({ discovery: null });
     await addBooking({ source: "Instagram", eventDate: dayTwo, discovery: "Instagram" });
-    await addBooking({ source: "WhatsApp", eventDate: dayTwo, people: 6, discovery: "Word of Mouth" });
+    await addBooking({ source: "WhatsApp", eventDate: dayTwo, adults: 6, discovery: "Word of Mouth" });
     await addBooking({ source: "Google Organic", eventDate: dayTwo });
     await addBooking({ source: "linktr.ee", eventDate: dayTwo, discovery: "<invalid>" });
     await addBooking({ source: "Pending online", status: "PENDING_PAYMENT", paymentStatus: "PENDING", discovery: "instagram" });
@@ -132,7 +135,12 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
     assert.deepEqual(bothDays.paidCustomers, { total: 9, online: 8, cash: 1 });
     assert.deepEqual(firstDay.paidCustomers, { total: 5, online: 4, cash: 1 });
     assert.deepEqual(secondDay.paidCustomers, { total: 4, online: 4, cash: 0 });
-    assert.deepEqual((await dashboard("2026-11-21")).paidCustomers, empty.paidCustomers);
+    assert.deepEqual(bothDays.paidAdultCustomers, { total: 26, online: 22, cash: 4 });
+    assert.deepEqual(firstDay.paidAdultCustomers, { total: 17, online: 13, cash: 4 });
+    assert.deepEqual(secondDay.paidAdultCustomers, { total: 9, online: 9, cash: 0 });
+    const outsideEvent = await dashboard("2026-11-21");
+    assert.deepEqual(outsideEvent.paidCustomers, empty.paidCustomers);
+    assert.deepEqual(outsideEvent.paidAdultCustomers, empty.paidAdultCustomers);
     assert.deepEqual(bothDays.sources, [
       count("Instagram", 3), count("Direct Website"), count("Facebook"),
       count("Google Ads"), count("Google Organic"),
@@ -145,7 +153,7 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
       count("Instagram", 2), count("Google Organic"), count("WhatsApp"),
     ]);
     assert.equal(bothDays.bookings, 17);
-    assert.equal(bothDays.attendees, 21);
+    assert.equal(bothDays.attendees, 32);
     assert.equal(bothDays.pendingCash, 1);
     assert.equal(bothDays.revenue, 242000);
 
@@ -159,6 +167,7 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
     assert.equal(withDuplicate.discoveryTotal, bothDays.discoveryTotal);
     assertBookingCounts(withDuplicate, [10, 16]);
     assert.deepEqual(withDuplicate.paidCustomers, bothDays.paidCustomers);
+    assert.deepEqual(withDuplicate.paidAdultCustomers, bothDays.paidAdultCustomers);
     duplicateRow = false;
 
     await addBooking({ method: "CASH", hasPaymentEvidence: false });
@@ -166,6 +175,10 @@ test("admin overview counts discovery for all non-free bookings and preserves pa
     const missingEvidence = await dashboard();
     assertBookingCounts(missingEvidence, [12, 18]);
     assert.deepEqual(missingEvidence.paidCustomers, bothDays.paidCustomers);
+    assert.deepEqual(missingEvidence.paidAdultCustomers, bothDays.paidAdultCustomers);
+    await addBooking({ paymentStatus: "REFUNDED", hasPaymentEvidence: true, adults: 9 });
+    await addBooking({ status: "CANCELLED", adults: 8 });
+    assert.deepEqual((await dashboard()).paidAdultCustomers, bothDays.paidAdultCustomers);
 
     await addBooking({ source: "instagram", eventDate: dayTwo, utm: { campaign: "  young   crowd " } });
     await addBooking({ source: "Instagram", utm: { campaign: "Reels", medium: "Medium" } });

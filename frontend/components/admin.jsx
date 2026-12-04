@@ -380,24 +380,24 @@ function DashboardStatistics({ date }) {
           <div className="stat-grid">
             <div className="stat-card paid-customers-stat">
               <div>
-                <span>Paid Customers</span>
+                <span>Paid Adult Customers</span>
                 <UserCheck size={20} aria-hidden="true" />
               </div>
-              {data.paidCustomers ? (
+              {data.paidAdultCustomers ? (
                 <>
-                  <strong>{data.paidCustomers.total}</strong>
+                  <strong>{data.paidAdultCustomers.total}</strong>
                   <dl className="stat-breakdown">
                     <div>
                       <dt>Paid Online</dt>
-                      <dd>{data.paidCustomers.online}</dd>
+                      <dd>{data.paidAdultCustomers.online}</dd>
                     </div>
                     <div>
                       <dt>Paid Cash</dt>
-                      <dd>{data.paidCustomers.cash}</dd>
+                      <dd>{data.paidAdultCustomers.cash}</dd>
                     </div>
                   </dl>
                 </>
-              ) : <small>Paid customer counts are unavailable.</small>}
+              ) : <small>Paid adult counts are unavailable.</small>}
             </div>
             {[
               [
