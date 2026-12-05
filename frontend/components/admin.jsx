@@ -46,6 +46,7 @@ export function StaffLogin() {
           staffDestination(
             user.role,
             new URLSearchParams(window.location.search).get("next") || "",
+            user.gateScannerOnly,
           ),
         );
       })
@@ -65,6 +66,7 @@ export function StaffLogin() {
         staffDestination(
           user.role,
           new URLSearchParams(window.location.search).get("next") || "",
+          user.gateScannerOnly,
         ),
       );
     } catch (e) {
@@ -141,11 +143,15 @@ export function Admin() {
   const restrictedOverview =
     identity?.role === "staff" &&
     !["bookings", "checkins", "free-tickets", "event-settings"].includes(section);
+  const scannerOnly = identity?.gateScannerOnly === true;
+  const redirectTo = scannerOnly
+    ? path === "/admin" ? null : "/scanner"
+    : restrictedOverview ? "/admin/bookings" : null;
   const canManageEventSettings = identity?.role === "ADMIN";
   useEffect(() => {
-    if (restrictedOverview) router.replace("/admin/bookings");
-  }, [restrictedOverview, router]);
-  if (!identity || restrictedOverview) return <Loading />;
+    if (redirectTo) router.replace(redirectTo);
+  }, [redirectTo, router]);
+  if (!identity || redirectTo) return <Loading />;
   return (
     <div className="admin-layout">
       <aside
@@ -158,7 +164,7 @@ export function Admin() {
         <p className="eyebrow">EVENT MANAGEMENT</p>
         <nav aria-label="Event management">
           {navigation
-            .filter(([key]) => identity.role !== "staff" || key !== "dashboard")
+            .filter(([key]) => !scannerOnly && (identity.role !== "staff" || key !== "dashboard"))
             .map(([key, label, Icon]) => (
               <Link
                 onClick={() => setOpen(false)}
@@ -237,7 +243,12 @@ export function Admin() {
         <DemoBanner />
         <main className="admin-content">
           {error && <Notice>{error}</Notice>}
-          {section === "dashboard" ? (
+          {scannerOnly ? (
+            <Link className="button" href="/scanner">
+              <ScanLine size={19} />
+              Open gate scanner
+            </Link>
+          ) : section === "dashboard" ? (
             <Dashboard />
           ) : section === "bookings" ? (
             id ? (
@@ -263,7 +274,7 @@ export function Admin() {
             <Dashboard />
           )}
         </main>
-        {["ADMIN", "staff"].includes(identity.role) && (
+        {!scannerOnly && ["ADMIN", "staff"].includes(identity.role) && (
           <Link
             className="button admin-scanner-shortcut"
             href="/scanner"

@@ -28,6 +28,7 @@ export function Scanner({ history = false }) {
     "staff",
   ]);
   const ready = Boolean(identity);
+  const scannerOnly = identity?.gateScannerOnly === true;
   const [camera, setCamera] = useState(true);
   const [cameraRun, setCameraRun] = useState(0);
   const [token, setToken] = useState("");
@@ -50,11 +51,14 @@ export function Scanner({ history = false }) {
   const lastSeenAt = useRef(0);
   const requestId = useRef("");
   useEffect(() => {
-    if (ready && history)
+    if (ready && history && scannerOnly) {
+      router.replace("/scanner");
+    } else if (ready && history) {
       api("/admin/checkins")
         .then(setRows)
         .catch((e) => setError(e.message));
-  }, [ready, history]);
+    }
+  }, [ready, history, scannerOnly, router]);
   const verifyRef = useRef(async () => {});
   async function verify(value) {
     if (lock.current || reviewing.current) return;
@@ -206,7 +210,7 @@ export function Scanner({ history = false }) {
       setBusy(false);
     }
   }
-  if (!ready) return <Loading />;
+  if (!ready || (history && scannerOnly)) return <Loading />;
   return (
     <div className="scanner-app">
       <header>
@@ -215,16 +219,21 @@ export function Scanner({ history = false }) {
         </Link>
         <div>
           {["ADMIN", "staff"].includes(identity?.role) && (
-            <Link href="/admin/dashboard" aria-label="Back to dashboard">
+            <Link
+              href={scannerOnly ? "/admin" : "/admin/dashboard"}
+              aria-label={scannerOnly ? "Event management" : "Back to dashboard"}
+            >
               <LayoutDashboard size={20} />
             </Link>
           )}
-          <Link
-            aria-label="Entry history"
-            href={history ? "/scanner" : "/scanner/history"}
-          >
-            {history ? <ScanLine /> : <History />}
-          </Link>
+          {!scannerOnly && (
+            <Link
+              aria-label="Entry history"
+              href={history ? "/scanner" : "/scanner/history"}
+            >
+              {history ? <ScanLine /> : <History />}
+            </Link>
+          )}
           <button
             aria-label="Sign out"
             onClick={() =>

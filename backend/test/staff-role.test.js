@@ -95,6 +95,7 @@ test("staff provisioning, database-authoritative RBAC, individual cash entry and
     await login(staff.email, "incorrect").expect(401);
     const response = await login(" SIVARAJ@THERUSHREPUBLIC.COM ").expect(200);
     assert.equal(response.body.role, "staff");
+    assert.equal(response.body.gateScannerOnly, true);
     const header = response.headers["set-cookie"].find((s) =>
       s.startsWith("santa_staff_session="),
     );
@@ -117,12 +118,19 @@ test("staff provisioning, database-authoritative RBAC, individual cash entry and
       request(app).get(route).set("Cookie", c);
     await read("/api/admin/dashboard").expect(403);
     const adminResponse = await login(admin.email).expect(200);
+    const adminCookie = adminResponse.headers["set-cookie"][0].split(";")[0];
+    const otherStaffResponse = await login(converted.email).expect(200);
+    const otherStaffCookie = otherStaffResponse.headers["set-cookie"][0].split(";")[0];
     await read(
       "/api/admin/dashboard",
-      adminResponse.headers["set-cookie"][0].split(";")[0],
+      adminCookie,
     ).expect(200);
     // Even a still-valid ADMIN claim cannot bypass the account's database role.
     const oldClaim = `santa_staff_session=${await signSession({ userId: staff.id, role: "ADMIN" }, true)}`;
+    await db.run("UPDATE users SET email = ? WHERE id = ?", [" SIVARAJ@THERUSHREPUBLIC.COM ", staff.id]);
+    const verified = await read("/api/auth/me?scope=staff", oldClaim).expect(200);
+    assert.equal(verified.body.gateScannerOnly, true);
+    assert.equal(verified.headers["set-cookie"], undefined);
     await read("/api/admin/dashboard", oldClaim).expect(403);
     for (const route of ["/api/admin/event-settings", "/api/admin/settings"]) {
       await read(route).expect(403);
@@ -134,14 +142,21 @@ test("staff provisioning, database-authoritative RBAC, individual cash entry and
         .send({ publicCashPaymentEnabled: true }).expect(401);
     }
     for (const route of [
-      "/api/auth/me?scope=staff",
       "/api/admin/bookings",
+      "/api/admin/bookings?format=csv",
       "/api/admin/checkins",
       "/api/admin/payments",
     ]) {
-      const r = await read(route).expect(200);
-      assert.equal(r.headers["set-cookie"], undefined);
+      await read(route, oldClaim).expect(403);
+      await read(route, otherStaffCookie).expect(200);
+      await read(route, adminCookie).expect(200);
     }
+    assert.equal(otherStaffResponse.body.gateScannerOnly, undefined);
+    assert.equal(adminResponse.body.gateScannerOnly, undefined);
+    assert.equal(staffDestination("staff", "", true), "/admin");
+    assert.equal(staffDestination("staff", "/admin/bookings", true), "/scanner");
+    assert.equal(staffDestination("staff", "/admin/checkins", true), "/scanner");
+    assert.equal(staffDestination("staff", "/scanner/history", true), "/scanner");
     assert.equal(staffDestination("staff"), "/admin/bookings");
     assert.equal(
       staffDestination("staff", "/admin/dashboard"),
@@ -167,7 +182,10 @@ test("staff provisioning, database-authoritative RBAC, individual cash entry and
       randomUUID(),
     );
     const tickets = await receiptTickets(db, booking);
-    await read(`/api/admin/bookings/${booking.id}`).expect(200);
+    await read(`/api/admin/bookings/${booking.id}`).expect(403);
+    await read(`/api/bookings/${booking.id}`).expect(403);
+    await read(`/api/tickets/${booking.id}`).expect(403);
+    await read(`/api/admin/bookings/${booking.id}`, otherStaffCookie).expect(200);
     const post = (route, data, c = cookie) =>
       request(app)
         .post(route)
@@ -175,6 +193,8 @@ test("staff provisioning, database-authoritative RBAC, individual cash entry and
         .set("Origin", config.origin)
         .set("Idempotency-Key", randomUUID())
         .send(data);
+    for (const action of ["approve", "restore", "cancel", "notify"])
+      await post(`/api/admin/bookings/${booking.id}/${action}`, {}).expect(403);
     config.demoDate = "2026-12-06";
     await post("/api/scanner/verify", { token: tickets[0].qrToken }).expect(
       400,

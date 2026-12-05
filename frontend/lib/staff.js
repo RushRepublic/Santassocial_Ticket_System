@@ -1,4 +1,6 @@
-export function staffDestination(role, requested = "") {
+export function staffDestination(role, requested = "", gateScannerOnly = false) {
+  if (role === "staff" && gateScannerOnly)
+    return requested === "" || requested === "/admin" ? "/admin" : "/scanner";
   const home =
     role === "SCANNER"
       ? "/scanner"

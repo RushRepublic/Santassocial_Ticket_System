@@ -84,6 +84,9 @@ const bookingSchema = z.object({
 const requestKey = (req) =>
   z.string().min(16).max(100).parse(req.get("Idempotency-Key"));
 const bulkRoute = "/api/admin/free-tickets/bulk";
+const gateScannerOnly = (user) =>
+  user.role === "staff" &&
+  user.email.trim().toLowerCase() === "sivaraj@therushrepublic.com";
 
 // Unused either-day invitations belong only to the combined view.
 const reportingDate = (alias) => `CASE WHEN ${alias}.eitherDayInvitation = 1
@@ -305,6 +308,7 @@ export function createApp(
                 ...value,
                 role: user.role,
                 name: user.name,
+                gateScannerOnly: gateScannerOnly(user) || undefined,
                 canIssueFreeTickets:
                   user.role === "ADMIN" && user.email === freeTicketIssuerEmail,
               }
@@ -355,7 +359,8 @@ export function createApp(
     const b = await getBooking(db, id);
     if (
       req.identity?.mobile !== b.mobile &&
-      !["ADMIN", "CASHIER", "staff"].includes(req.staffIdentity?.role || "")
+      (req.staffIdentity?.gateScannerOnly ||
+        !["ADMIN", "CASHIER", "staff"].includes(req.staffIdentity?.role || ""))
     )
       fail(403, "This booking belongs to another customer.");
     return b;
@@ -509,7 +514,11 @@ export function createApp(
         { ...cookieOptions, maxAge: 24 * 3600000 },
       );
       if (req.legacyStaff) res.clearCookie("santa_session", cookieOptions);
-      res.json({ role: user.role, name: user.name });
+      res.json({
+        role: user.role,
+        name: user.name,
+        gateScannerOnly: gateScannerOnly(user) || undefined,
+      });
     },
   );
   app.post("/api/auth/logout", async (req, res) => {
@@ -861,6 +870,14 @@ export function createApp(
     ));
   });
   const overviewAccess = auth(["ADMIN", "CASHIER"]);
+  app.use(
+    ["/api/admin/bookings", "/api/admin/checkins", "/api/admin/payments"],
+    (req, _res, next) => {
+      if (req.staffIdentity?.gateScannerOnly)
+        fail(403, "Your account cannot perform this action.");
+      next();
+    },
+  );
   app.post("/api/admin/bookings/:id/approve", staff, async (req, res) =>
     res.json(
       await approveCash(
